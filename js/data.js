@@ -910,7 +910,7 @@
   };
 
   // 升級所需經驗
-  D.xpNeed = lvl => Math.floor(60 * Math.pow(lvl, 1.6));
+  D.xpNeed = lvl => Math.floor(60 * Math.pow(lvl, 1.5));  // M7：1.6→1.5，升級經驗約少兩成，讓試煉輸一兩場也趕得上學年末化形
   D.MAX_LVL = 30;
   D.SKILL_MAX = 5;
   D.TIER_LVL = [1, 6, 12, 18, 24];
