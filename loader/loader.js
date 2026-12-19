@@ -8,7 +8,7 @@
  * 從萬界面板載入器 v0.4 簡化而來。 */
 if(window.FPL)return;
 var URL_=window.FP_URL||'https://yenshijeng.github.io/ark-panel/',UIK='ark.embed.ui.v1',OPN='[['+'ARK]]',CLS='[['+'/ARK]]',TAILK='（以上是'+'面板狀態';
-var WELK='踏上'+'灰燼之路';   /* 開場白必須含這句：只讀最後一則開場白之後的訊息 */
+var WELK='請攜帶你的名字'+'前來';   /* 開場白必須含這句：只讀最後一則開場白之後的訊息 */
 function lg(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function ls(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 function djb(s){var h=5381;for(var i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))>>>0;return h}
@@ -69,7 +69,7 @@ function vis(a){var on=a.some(function(e){return e.getClientRects().length>0});r
 function isUser(m){return m.classList.contains('is-user')||m.getAttribute('data-lt-role')==='user'}
 function allMsgs(){var all=[].slice.call(document.querySelectorAll('.message-item,[data-lt="message"]')).filter(function(m){return !root.contains(m)&&!m.classList.contains('is-system-only')&&!m.classList.contains('summary-message')});return vis(all.filter(function(m){return !all.some(function(o){return o!==m&&o.contains(m)})}))}
 function welc(){var all=allMsgs(),i=-1;for(var j=all.length-1;j>=0;j--){var m=all[j];if(!isUser(m)&&((m.querySelector('.message-bubble')||m).innerText||'').indexOf(WELK)>=0){i=j;break}}return {all:all,i:i}}
-function userText(m){var rt=m.querySelector('.message-bubble')||m,t=(rt.innerText||'').trim();return t.replace(/\[\[FP\]\][\s\S]*?\[\[\/FP\]\]/g,'').replace(/（以上是面板狀態[\s\S]*?）/g,'').replace(/🕯️\s*已附遊戲狀態/g,'').trim()}
+function userText(m){var rt=m.querySelector('.message-bubble')||m,t=(rt.innerText||'').trim();return t.replace(/\[\[ARK\]\][\s\S]*?\[\[\/ARK\]\]/g,'').replace(/（以上是面板狀態[\s\S]*?）/g,'').replace(/🐾\s*已附遊戲狀態/g,'').trim()}
 /* 最近 30 則交給面板（開場白之後） */
 function histScan(){if(!ready)return;
 var w=welc(),all=w.i>0?w.all.slice(w.i+1):w.all.slice(w.i>=0?1:0);
@@ -108,14 +108,14 @@ try{if(window.luna){
 if(typeof luna.beforeSend==='function')luna.beforeSend(function(t){try{
 if(typeof t!=='string'||!t.trim()||t.indexOf(OPN)>=0||!armed)return t;
 var pre=armed.lines.length?armed.lines.join('\n')+'\n':'';var out=OPN+JSON.stringify(armed.obj)+CLS+armed.tail+'\n\n'+pre+t;send({t:'consumed'});wOn();return out}catch(e){return t}});
-if(typeof luna.on==='function')luna.on('dispose',dispose);
+if(typeof luna.on==='function')luna.on('dispose',function(){dispose();rearm()});
 if(typeof luna.on==='function')luna.on('message:done',function(){wOff();setTimeout(histScan,300)})}}catch(e){}
 function thinking(){try{var L=document.querySelectorAll('uni-text span');for(var i=L.length-1;i>=0;i--){if((L[i].textContent||'').trim()==='思考'+'中')return true}}catch(e){}return false}
 timer=setInterval(function(){try{var r=new window.URL(location.href).searchParams.get('roleId');if(r&&ROLE&&r!==ROLE){dispose();rearm();return}
 if(!r){if(!away){away=true;if(root)root.style.display='none'}return}
 if(away){away=false;histSig=''}
 if(root)root.style.display=location.pathname.indexOf('historySelect')<0?'':'none';
-if(!root.isConnected){dispose();return}
+if(!root.isConnected){dispose();rearm();return}
 var g=document.body.innerText.indexOf('正在'+'回覆')>=0||thinking()||!!document.querySelector('[data-lt="send"].is-stop');if(g){gseen=Date.now();wOn()}else if(waiting&&Date.now()-gseen>2500&&Date.now()-wStart>3000)wOff();if(waiting)ui();
 if(!document.hidden&&!mpage()){histScan();if(window.LTModel)LTModel.tick()}}catch(e){}},1000);
 })();
