@@ -717,7 +717,7 @@
     $('lvl').textContent = `${p.ch} ${p.name} Lv ${p.lvl}｜契約 ${E.contract().lvl}`;
     setPic($('heroPic'), heroFile(p));
     $('gold').textContent = `💰 ${S.gold}`;
-    $('area').textContent = S.lv.area.name;
+    $('area').textContent = S.lv.area.name + (E.cal && E.cal() && E.inCamp() ? '・' + E.cal().label : '');
     const ps = [];
     if (p.status.slow) ps.push(`🐌 緩速 ${p.status.slow}`);
     if (p.status.burn) ps.push(`🔥 燃燒 ${p.status.burn.t}`);
@@ -1256,6 +1256,7 @@
       else openTalk(t.svc, `📦 ${t.title}`, t.line);
       return true;
     }
+    if (S.wpOpen && FP.CONFIG.game === 'ark' && E.inCamp()) { E.closeWaypoint(); talkNpc = null; openTalk(['door'], '🚪 探索之門大廳', '一整排嵌在牆裡的門，這個月亮著的只有幾道。'); return true; }
     if (S.wpOpen) { E.closeWaypoint(); talkNpc = null; openTalk(['wp'], '✴ 傳送點', '選一個已經啟動的地方。'); return true; }
     return false;
   }
@@ -1304,6 +1305,62 @@
             btn('出發', () => { closeTown(); act(() => E.goSouth()); })));
       }
       box.insertAdjacentHTML('beforeend', '<p class="hint">每個區域入口附近都有一座傳送點，第一次走上去就會啟動。</p>');
+    } else if (townTab === 'door') {
+      const c = E.cal();
+      h('🚪 探索之門　' + c.label);
+      if (c.yearEnd) box.insertAdjacentHTML('beforeend', '<p class="hint">第一學年結束了。第二學年的門會在之後的更新開放。</p>');
+      else if (c.done) box.insertAdjacentHTML('beforeend', '<p class="hint">這個月已經進過世界了。到宿舍找梅姨「結束這個月」。</p>');
+      else for (const d of c.doors) {
+        const W = D.WORLDS[d.id], sub = d.trial ? (d.id === 'arena' ? '試煉：鬥技場三連戰（顏茴→穆星禮→祁朔）' : '試煉：全年級同時進場，最深處有首領。倒下的獸可能會死') :
+          W.kind === 'branch' ? `掉${D.BRANCHES[W.br].coreName}（${D.BRANCHES[W.br].name}）` : d.id === 'mist' ? '野生幼體最多' : d.id === 'rn' ? '掉符石（做契約符）' : '有魂核待救時，深處有魂燈芯';
+        box.appendChild(row(`<div class="iname ${d.trial ? 'unique' : 'normal'}">🚪 ${esc(d.name)}</div><div class="isub">${sub}</div>`, btn('推開', () => { closeTown(); act(() => E.enterDoor(d.id)); })));
+      }
+    } else if (townTab === 'board') {
+      const c = E.cal(), R = E.ranks();
+      h('📋 公告板　' + c.label);
+      if (!R.length) box.insertAdjacentHTML('beforeend', '<p class="hint">還沒有試煉成績。每學期第 4 個月是試煉，排名決定下學期的核心配給。</p>');
+      for (const r of R.slice().reverse()) {
+        box.insertAdjacentHTML('beforeend', `<div class="wp-ch">第 ${r.term} 學期試煉・${esc(D.WORLDS[r.w].name)}：${r.score} 分，第 ${r.rank} 名／${r.of} 人</div>`);
+        box.insertAdjacentHTML('beforeend', r.top.map((x, i) => `<div class="qstep ${x.me ? 'q-cur' : 'q-todo'}">${i + 1}. ${esc(x.name)}　${x.score}</div>`).join('') + (r.rank > 10 ? `<div class="qstep q-cur">${r.rank}. 你　${r.score}</div>` : ''));
+      }
+      box.insertAdjacentHTML('beforeend', `<p class="hint">配給：前 3 名 6 顆、前 8 名 4 顆、前 14 名 2 顆，其他 1 顆（下學期開始時發）。</p>`);
+    } else if (townTab === 'class') {
+      h('📖 御獸學');
+      box.insertAdjacentHTML('beforeend', '<p class="hint">進化看等級和核心：成長體（Lv6、任意核心 5 顆）時選主系；化形體（Lv11、主系核心 15 顆、好感「信任」）之後是人形。吃主系、副系以外的核心會累積狂化，繫契約符可以壓低。</p>');
+      box.appendChild(row(`<div class="iname normal">個別指導</div><div class="isub">每學期一次：在場的獸得到下一級所需經驗的一半</div>`, btn(E.canGuide() ? '請教授指導' : '這學期已指導過', () => E.guide(), '', !E.canGuide())));
+    } else if (townTab === 'dorm') {
+      const c = E.cal();
+      h('🏠 宿舍小院　' + c.label);
+      for (const u of E.beasts()) {
+        const sub = `${D.EVO.stages[u.evo || 0]}・好感 ${E.affName(u)}・狂化 ${E.rageName(u)}${E.humanForm(u) ? '・人形' : ''}`;
+        box.appendChild(row(`<div class="iname normal">${u.ch} ${esc(u.name)} Lv${u.lvl}</div><div class="isub">${sub}</div>`,
+          btn(E.canKeep(u) ? '陪牠' : '這個月陪過了', () => E.keep(u.uid), 'ghost', !E.canKeep(u)),
+          FP.Bridge.on && E.canIntimate(u) ? btn('私下相處', () => { E.intimate(u.uid); closeTown(); FP.Bridge.send({}); }) : null,
+          u.rage && u.rage.v > 0 ? btn('安撫', () => E.soothe(u.uid), 'ghost') : null));
+      }
+      box.appendChild(row('<div class="iname normal">🐾 契約獸面板</div><div class="isub">餵核心、進化、契約符</div>', btn('打開', () => { closeTown(); openBeast(); })));
+      if (!c.yearEnd) box.appendChild(row(`<div class="iname normal">📅 結束這個月</div><div class="isub">${c.done ? '這個月的世界已經去過了' : '⚠ 這個月還沒進世界'}</div>`,
+        btn('結束這個月', () => { if (c.done || confirm('這個月還沒進世界，確定要結束嗎？')) E.endMonth(); })));
+    } else if (townTab === 'hatch') {
+      h('🥚 孵化廊');
+      const L = E.souls();
+      if (!L.length) box.insertAdjacentHTML('beforeend', '<p class="hint">沒有待救的魂核。試煉裡倒下、或狂化失控時倒下的獸會留下魂核。</p>');
+      L.forEach((sl, i) => box.appendChild(row(`<div class="iname rare">💠 ${esc(sl.u.name)}（${esc(D.CLASSES[sl.u.cls].name)}・Lv${sl.u.lvl}・${D.EVO.stages[sl.u.evo || 0]}）</div><div class="isub">還剩 ${sl.left} 次進世界。復活要魂燈芯（保留一切）；重生退回幼體、好感剩一半。</div>`,
+        btn(`復活（魂燈芯 ${E.matCount('wick')}）`, () => E.reviveSoul(i), '', !E.matCount('wick')), btn('重生', () => { if (confirm('重生會退回幼體、好感剩一半，確定嗎？')) E.rebirthSoul(i); }, 'ghost'))));
+    } else if (townTab === 'codex') {
+      const dx = E.dex();
+      h(`📕 圖鑑　${dx.seen}／${dx.total}${dx.title ? '　稱號：' + dx.title : ''}`);
+      box.insertAdjacentHTML('beforeend', '<div class="codex">' + dx.list.map(x => x.s ? `<span class="cx${x.boss ? ' boss' : x.wild ? ' wild' : ''}" title="擊倒 ${x.k}${x.wild ? '・收服 ' + x.c : ''}">${x.ch} ${esc(x.name)}</span>` : '<span class="cx unseen">？？？</span>').join('') + '</div>');
+    } else if (townTab === 'craft') {
+      h(`🔨 工坊　符石 ${E.matCount('rune')}`);
+      [1, 2, 3].forEach(t => box.appendChild(row(`<div class="iname normal">📜 ${D.CHARMS[t].name}</div><div class="isub">符石 ${D.CHARM_RECIPE[t]} 顆・狂化累積 −${D.CHARMS[t].red}%</div>`,
+        btn('製作', () => E.craftCharm(t), '', E.matCount('rune') < D.CHARM_RECIPE[t]))));
+    } else if (townTab === 'broker') {
+      h('🦡 老鼬的店');
+      const list = E.beasts().slice(1).concat(S.ext.pend ? [S.ext.pend] : []);
+      if (!list.length) box.insertAdjacentHTML('beforeend', '<p class="hint">在場的獸不能賣。要賣的話先在契約獸面板換下來。</p>');
+      for (const u of list) box.appendChild(row(`<div class="iname normal">${u.ch} ${esc(u.name)} Lv${u.lvl}</div><div class="isub">收購價 ${u.lvl * D.ACADEMY.sellPer} 金幣（解除契約）</div>`,
+        btn('賣給老鼬', () => { if (confirm(`確定要把${u.name}賣給老鼬嗎？`)) E.sellBeast(u.uid); }, 'danger')));
     } else if (townTab === 'quest') {
       const qlist = (L, side) => { let cur = true; for (const st of L) { const done = st.flag && S.flags[st.flag]; const cls = done ? 'q-done' : side ? 'q-todo' : cur ? 'q-cur' : 'q-todo';
         box.insertAdjacentHTML('beforeend', `<div class="qstep ${cls}">${done ? '✔' : !side && cur ? '▶' : '・'} ${esc(st.text)}</div>`); if (!done) cur = false; } };

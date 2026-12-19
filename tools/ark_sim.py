@@ -1,6 +1,6 @@
 """ark 第一學年節奏試玩（M2 起，M3 改走第一學年順序）：python3 -I tools/ark_sim.py <repo> [次數]
 本命獸（虎）從 1 級自然打上去（只用普通攻擊、血低補血），每打完一區回學院：
-把撿到的核心全部餵掉（選主系前全餵；選了主系後只餵主系，其他留著），條件到了就進化。
+照月曆挑門、試煉評分、學期配給、個別指導、宿舍陪伴；把撿到的核心全部餵掉（選主系前全餵；選了主系後只餵主系，其他留著），條件到了就進化。
 看「第幾個月、幾級時」到成長體／化形體，核心夠不夠、好感跟不跟得上，每趟花幾回合。
 只帶本命獸一隻（實際玩三隻要分核心，會比這慢）。"""
 import sys, os, threading, http.server, socketserver, functools
@@ -34,12 +34,11 @@ function camp(){ S=E.state(); if(S.dead) E.respawn(); else E.useWaypoint('camp')
 function runArea(id,maxT,stay){
   S=E.state();
   if(stay){ const lv=S.lv; S.p.x=lv.side.x; S.p.y=lv.side.y; E.useStairs(); }
-  else { if(!S.wps.includes(id)) S.wps.push(id); E.useWaypoint(id); }
   S=E.state();
   const r={id,deaths:0,turns:0,start:S.lv.mons.filter(m=>m.faction==='enemy').length};
   for(let t=0;t<maxT;t++){
     S=E.state(); const lv=S.lv,p=S.p;
-    if(S.dead){ r.deaths++; if(r.deaths>=cfg.maxDeath||id==='arena') break; E.respawn(); E.useWaypoint(D.AREAS[id].wp?id:D.AREAS[id].up); continue; }
+    if(S.dead){ r.deaths++; break; }
     alloc();
     if(p.hp<S.st.maxhp*0.35){ p.hp=Math.min(S.st.maxhp,p.hp+Math.round(S.st.maxhp*0.5)); }
     const [m,d]=nearest(lv,p); const g=!m&&grab(lv,p);
@@ -55,16 +54,21 @@ function runArea(id,maxT,stay){
   if(id==='arena') r.arena=(S.arena&&S.arena.res||[]).map(x=>x?'勝':'負').join('');
   return r;
 }
-function runMonth(mo,ids){
-  for(const k of Object.keys(E.state().levels)) if(k!=='camp') delete E.state().levels[k];   // 每個月是新的一趟（M4 開門時也要重生成）
-  const rs=ids.map((id,i)=>runArea(id,cfg.maxT,i>0&&!E.state().dead&&E.state().lv.id===D.AREAS[id].up));
-  const r={id:mo+'月 '+ids.join('+'),deaths:rs.reduce((a,x)=>a+x.deaths,0),turns:rs.reduce((a,x)=>a+x.turns,0),arena:rs.map(x=>x.arena||'').join('')};
+// 照月曆走：挑門（有主系就挑主系的世界）→ 打 → 回學院餵核心、進化、個別指導、宿舍陪伴 → 結束這個月
+function runMonth(){
+  S=E.state(); const c=E.cal(), p=S.p;
+  const door=(c.doors.find(d=>D.WORLDS[d.id].br&&D.WORLDS[d.id].br===p.main)||c.doors[0]).id;
+  E.enterDoor(door);
+  const ids=c.trial?[door==='arena'?'arena':door+'_t']:Object.keys(D.AREAS).filter(id=>D.AREAS[id].world===door&&!id.endsWith('_t'));
+  const rs=[]; for(let i=0;i<ids.length;i++){ if(E.state().dead) break; rs.push(runArea(ids[i],cfg.maxT,i>0)); }
+  const r={id:c.m+'月 '+D.WORLDS[door].name+(c.trial?'（試煉）':''),deaths:rs.reduce((a,x)=>a+x.deaths,0),turns:rs.reduce((a,x)=>a+x.turns,0),arena:rs.map(x=>x.arena||'').join('')};
   S=E.state();
   const cores=E.coreList().reduce((a,c)=>a+c.n,0);
-  const c=camp(); const q=E.state().p;
-  return Object.assign(r,{lvl:q.lvl,clv:S.ext.clv,carried:cores,fed:c.fed,evo:c.evo,stage:D.EVO.stages[q.evo],main:q.main||'',mainN:q.main?q.bc[q.main]:0,cores:q.cores,aff:q.aff,rage:Math.round(q.rage.v),miss:E.evoCheck(q).miss.join('、')});
+  const cm=camp(); E.guide(); for(const u of E.beasts()) E.keep(u.uid); E.endMonth();
+  const q=E.state().p, R=E.ranks(), last=R[R.length-1];
+  return Object.assign(r,{lvl:q.lvl,clv:S.ext.clv,carried:cores,fed:cm.fed,evo:cm.evo,stage:D.EVO.stages[q.evo],main:q.main||'',mainN:q.main?q.bc[q.main]:0,cores:q.cores,aff:q.aff,rage:Math.round(q.rage.v),miss:E.evoCheck(q).miss.join('、'),rank:c.trial&&last?last.rank:''});
 }
-const out=[]; cfg.months.forEach((ids,i)=>out.push(runMonth(i+1,ids))); return out;
+const out=[]; for(let i=0;i<12;i++) out.push(runMonth()); return out;
 }
 """
 # 第一學年：每月一趟（系世界＝野外＋地城），第 4、8 月試煉加強版，第 12 月鬥技場
@@ -75,11 +79,11 @@ with sync_playwright() as p:
     for run in range(runs):
         pg = b.new_context(viewport={'width': 400, 'height': 860}).new_page()
         pg.goto(f'http://127.0.0.1:{port}/index.html'); pg.wait_for_timeout(1500)
-        pg.locator('.classcard').nth(3).click(); pg.click('#btnStartGame'); pg.wait_for_timeout(300)
+        pg.locator('.classcard').nth(3).click(); pg.click('#btnStartGame'); pg.wait_for_timeout(300); 
         r = pg.evaluate(BOT, {'months': MONTHS, 'maxT': 2500, 'maxDeath': 3})
         print(f'--- 第 {run + 1} 次 ---')
-        print('月份 | 倒下 | 回合 | 鬥技場 | 等級/契約 | 帶回核心 | 餵 | 累計核心 | 主系(顆) | 好感 | 狂化 | 階段 | 進化 | 下一階還差')
+        print('月份 | 倒下 | 回合 | 鬥技場 | 排名 | 等級/契約 | 帶回核心 | 餵 | 累計核心 | 主系(顆) | 好感 | 狂化 | 階段 | 進化 | 下一階還差')
         for x in r:
-            print(f"{x['id']} | {x['deaths']} | {x['turns']} | {x['arena']} | {x['lvl']}/{x['clv']} | {x['carried']} | {x['fed']} | {x['cores']} | {x['main']}({x['mainN']}) | {x['aff']} | {x['rage']} | {x['stage']} | {x['evo']} | {x['miss']}")
+            print(f"{x['id']} | {x['deaths']} | {x['turns']} | {x['arena']} | {x['rank']} | {x['lvl']}/{x['clv']} | {x['carried']} | {x['fed']} | {x['cores']} | {x['main']}({x['mainN']}) | {x['aff']} | {x['rage']} | {x['stage']} | {x['evo']} | {x['miss']}")
         pg.context.close()
     b.close()

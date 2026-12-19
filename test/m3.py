@@ -15,7 +15,7 @@ with sync_playwright() as p:
     pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.on('dialog', lambda d: d.accept())
     pg.goto('http://127.0.0.1:8768/index.html'); pg.wait_for_timeout(1200)
-    pg.locator('.classcard').nth(0).click(); pg.fill('#idName', '凜'); pg.click('#btnStartGame'); pg.wait_for_timeout(600)
+    pg.locator('.classcard').nth(0).click(); pg.fill('#idName', '凜'); pg.click('#btnStartGame'); pg.wait_for_timeout(600); pg.evaluate('FP.E._arkWps()')
     ev = pg.evaluate
     ev("(()=>{const S=FP.E.state();S.ext.clv=8;S.p.lvl=8;S.p.hp=9999;})()")
     # 每個區域都能進、有怪物（鬥技場除外）、怪物資料都存在

@@ -673,3 +673,7 @@ body.wide #skills .skill .ico .icn { width: 32px; height: 32px; }
 /* ark M3：淹水的地面 */
 .gfx.tide { background: rgba(40, 110, 170, .35); display: flex; align-items: center; justify-content: center; opacity: .8; }
 .gfx.tide span { font-size: 60%; }
+/* ark M4：圖鑑 */
+.codex { display: flex; flex-wrap: wrap; gap: 5px; }
+.codex .cx { border: 1px solid #444; border-radius: 4px; padding: 2px 6px; font-size: 12px; }
+.codex .cx.wild { border-color: #6a9a5a; } .codex .cx.boss { border-color: #c2552a; } .codex .cx.unseen { opacity: .4; }

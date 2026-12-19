@@ -215,7 +215,7 @@
     return lv;
   }
   // 營地（M8-1）：第 1 章是灰燼哨站或霜燭修道院（取代院長後），第 2 章是七泉驛
-  const ch1CampId = () => S.flags && S.flags.ch1_warden ? 'abbey' : 'ash';
+  const ch1CampId = () => FP.CONFIG.game === 'ark' ? 'academy' : S.flags && S.flags.ch1_warden ? 'abbey' : 'ash';
   const chOf = lv => (lv && lv.area && lv.area.ch) || 1;
   E.chapter = () => chOf(S.lv);
   E.campId = () => S.lv && S.lv.area.type === 'camp' && S.lv.campId ? S.lv.campId : (chOf(S.lv) === 2 ? 'oasis' : ch1CampId());
@@ -385,12 +385,12 @@
   E.npcAt = (x, y) => npcAt(S.lv, x, y);
   E.npcs = () => (S.lv.npcs || []).filter(npcShown);
   E.inCamp = () => !!(S.lv && S.lv.area.type === 'camp');
-  E.npcLine = n => n.lines[Math.min(CG.stage(S.p.corr), n.lines.length - 1)];
+  E.npcLine = n => FP.CONFIG.game === 'ark' ? n.lines[((S.cal ? S.cal.m : 1) - 1) % n.lines.length] : n.lines[Math.min(CG.stage(S.p.corr), n.lines.length - 1)];
   // 撞到 NPC 或倉庫箱：設定 S.talk，畫面據此打開服務
   E.interactAt = function (x, y) {
     const lv = S.lv, n = npcAt(lv, x, y);
     if (n) { S.talk = { npc: n.id }; if (n.heal) campHeal(n); return true; }
-    if (lv.box && lv.box.x === x && lv.box.y === y) { S.talk = { svc: ['stash'], title: '倉庫箱', line: '赫德老爹替你看著的箱子。放在這裡的東西，死了也不會丟。' }; return true; }
+    if (lv.box && lv.box.x === x && lv.box.y === y) { S.talk = { svc: ['stash'], title: '倉庫箱', line: FP.CONFIG.game === 'ark' ? '宿舍的置物櫃。放在這裡的東西，全滅了也不會丟。' : '赫德老爹替你看著的箱子。放在這裡的東西，死了也不會丟。' }; return true; }
     return false;
   };
   E.endTalk = () => { S.talk = null; };
@@ -427,6 +427,7 @@
 
   function enterLevel(id, where) {
     if (S.arena && S.arena.active && id !== 'arena') arenaLose('棄權');
+    if (ARK() && S.trip && D.AREAS[id] && D.AREAS[id].type === 'camp') tripEnd(S.trip.failed);
     hunterLeave(S.lv);
     S.lv = getLevel(id);
     const lv = S.lv;
@@ -622,7 +623,7 @@
     gainXp(m.xp);
     for (const a of S.allies) mercGainXp(a, Math.round(m.xp * 0.7));
     dropLoot(m.x, m.y, m.mlvl, m.boss, m);
-    if (FP.CONFIG.game === 'ark') { arkKill(m); dropCore(m); S.p.usedM = true; if (m.boss && S.p.kind === 'beast') addAff(S.p, D.AFF.boss); }
+    if (FP.CONFIG.game === 'ark') { if (S.trip) { S.trip.kills++; if (m.boss) S.trip.boss = true; } dexMark(m.type, 'k'); arkKill(m); dropCore(m); S.p.usedM = true; if (m.boss && S.p.kind === 'beast') addAff(S.p, D.AFF.boss); }
     if (m.elite) dropLoot(m.x, m.y, m.mlvl, false, m, 3);
     const md = D.MONSTERS[m.type];
     if (md.deathLog) md.deathLog.forEach(t => log(t, 'boss'));
@@ -1461,8 +1462,8 @@
     if (c.start[0]) S.p.equip.weapon = makeItem(c.start[0], 1, 'normal');
     if (c.start[1]) S.p.equip.armor = makeItem(c.start[1], 1, 'normal');
     Object.assign(S.p, { uid: uid++, kind: 'beast', faction: 'player', ctrl: 'player', playable: true, name: (who && who.beast) || c.beastName || c.name, ch: c.ch, bsex: (who && who.bsex) || c.defSex, honmei: true });
-    S.ext = { clv: 1, cx: 0, pend: null };
-    arkWps();
+    S.ext = { clv: 1, cx: 0, pend: null, souls: [] };
+    if (FP.CONFIG.game === 'ark') { S.wps = ['camp']; S.dex = {}; S.trip = null; S.arena = null; calInit(); }
     S.p.corr = CG.blank();
     ensureBeast(S.p);
     S.p.bag.push(mat('scroll_id', 2));
@@ -1471,9 +1472,12 @@
     S.p.belt = cls === 'mage' ? [potion('hp'), potion('mp'), potion('mp'), null] : [potion('hp'), potion('hp'), potion('mp'), null];
     recalc(); S.p.hp = S.st.maxhp; S.p.mp = S.st.maxmp;
     enterLevel('camp', 'start');
+    if (FP.CONFIG.game === 'ark') { log(`${S.p.pname}帶著${S.p.name}（${c.name}）來到了方舟學院。${D.CAMPS.academy.intro}`, 'sys'); log('走過去撞一下學院裡的人就能和他們交談。踩上中間的傳送點打開「探索之門」，這個月只開了迷霧森林；回來之後到宿舍找梅姨（🧺）「結束這個月」。你有 1 點技能點，打開「技能」學第一招。', 'sys'); }
+    else {
     log(`${S.p.pname}（${c.name}）來到了灰燼哨站。${D.CAMPS.ash.intro}`, 'sys');
     beat({ k: 'arrive' });   // 第一場戲：伊蘿絲替主角包紮（M7-5，由玩家按「劇情」送出）
     log('走過去撞一下營地裡的人就能和他們交談。先找隊長蕾雅娜（🛡️），出口在營地南邊的 ▼。你有 1 點技能點，打開「技能」學第一個技能。', 'sys');
+    }
     save();
     return S;
   };
@@ -1510,7 +1514,7 @@
       lvls[id] = { seen: Array.from(lv.seen).join(''), mons: lv.mons, items: lv.items, ground: lv.ground, pend: lv.pend, shrine: lv.shrine || null, event: lv.event || null, mpend: lv.mpend || [], hazard: lv.hazard || [], corpses: lv.corpses || [], traps: lv.traps || [], rain: lv.rain || [], dq: lv.dq || [] };
     }
     // ns：遊戲代號；ext：分支版本自己的欄位放這裡，不影響主線讀檔
-    return JSON.stringify({ v: FP.CONFIG.saveVersion, ns: FP.CONFIG.game, ext: S.ext || {}, roster: S.roster, allyIds: S.allies.map(a => a.uid), seed: S.seed, turn: S.turn, gold: S.gold, uid, p: S.p, cur: S.lv.id, levels: lvls, flags: S.flags, wps: S.wps, portal: S.portal, vassals: S.vassals || [], beats: S.beats || [], bounty: S.bounty || 0, hunt: { left: S.huntLeft || [], dead: S.huntDead || [], seen: S.huntSeen || [], cd: S.hunterCd || 0 }, log: S.log.slice(-12), dead: S.dead, at: S.savedAt || 0 });
+    return JSON.stringify({ v: FP.CONFIG.saveVersion, ns: FP.CONFIG.game, ext: S.ext || {}, ark: { cal: S.cal || null, trip: S.trip || null, dex: S.dex || {}, arena: S.arena || null }, roster: S.roster, allyIds: S.allies.map(a => a.uid), seed: S.seed, turn: S.turn, gold: S.gold, uid, p: S.p, cur: S.lv.id, levels: lvls, flags: S.flags, wps: S.wps, portal: S.portal, vassals: S.vassals || [], beats: S.beats || [], bounty: S.bounty || 0, hunt: { left: S.huntLeft || [], dead: S.huntDead || [], seen: S.huntSeen || [], cd: S.hunterCd || 0 }, log: S.log.slice(-12), dead: S.dead, at: S.savedAt || 0 });
   };
   // v1／v2 存檔的怪物：狀態欄位搬進 status
   function migrateMon(m) {
@@ -1554,7 +1558,13 @@
     { const h = d.hunt || {}; S.huntLeft = h.left || []; S.huntDead = h.dead || []; S.huntSeen = h.seen || []; S.hunterCd = h.cd || 0; }
     if (!S.wps.includes('camp')) S.wps.unshift('camp');
     S.lv = S.levels[d.cur] || getLevel('camp');
-    if (FP.CONFIG.game === 'ark') arkWps();
+    if (FP.CONFIG.game === 'ark') {
+      const A = d.ark || {};
+      S.cal = A.cal || null; S.trip = A.trip || null; S.dex = A.dex || {}; S.arena = A.arena || null;
+      if (S.arena && S.arena.team) S.arena.team = S.arena.team.map(t => S.lv.mons.find(m => m.uid === t.uid) || t);   // 鬥技場：讓名單和地圖上的是同一隻
+      S.ext.souls = S.ext.souls || [];
+      S.wps = S.wps.filter(id => D.AREAS[id]); if (!S.cal) calInit();
+    }
     if (!S.p.corr) S.p.corr = CG.blank();
     if (!S.p.uid) Object.assign(S.p, { uid: uid++, kind: 'player', faction: 'player', ctrl: 'player', playable: true,
       name: D.CLASSES[S.p.cls].name, ch: D.CLASSES[S.p.cls].ch });
@@ -2681,8 +2691,10 @@
   // 在場的獸倒下：還有能上場的就換上，全部倒下才是真的倒下
   function beastFallen() {
     const next = bench().find(u => !u.down && u.hp > 0);
+    if (S.trip) S.trip.faints++;
     if (!next) return;
     const fell = S.p;
+    if (shouldDie(fell)) { swapIn(next); S.dead = false; soulify(fell); if (!next.hp) next.hp = 1; log(`${next.name}衝了上來！`, 'death'); return; }
     fell.down = true; fell.hp = 0; fell.status = {}; fell.buffs = {};
     swapIn(next);
     S.dead = false;
@@ -2732,6 +2744,7 @@
       if (E.beasts().length < FP.CONFIG.party.rosterMax) { S.roster.push(u); log(`🤝 締約成功！${u.name}（${D.CLASSES[u.cls].name}）成了你的契約獸。`, 'lvl'); }
       else { S.ext.pend = u; log(`🤝 締約成功！但契約位滿了。${u.name}先跟你回學院，回去之後要決定放生誰。`, 'lvl'); }
       beat({ k: 'capture', name: u.name, sp: D.CLASSES[u.cls].name, area: S.lv.area.name });
+      if (S.trip) S.trip.caps++; dexMark(m.type, 'c');
     } else {
       fx({ k: 'float', x: m.x, y: m.y, t: '失敗', c: 'miss' });
       if (R()() < D.CAPTURE.fleeOnFail) { S.lv.mons = S.lv.mons.filter(x => x !== m); log(`${m.name}掙脫了契約，逃進了霧裡。`, 'warn'); }
@@ -3161,8 +3174,247 @@
   }
   E._arenaLose = arenaLose;
 
+  // ======================================================================
+  // ark M4：學院（月曆、探索之門、試煉評分與排名、配給、宿舍、工坊、收購、圖鑑、魂核）
+  // S.cal：{ y 學年, m 月, done 這個月進過世界了, doors[], need[] 本學期還沒開過的系世界, ranks[], guided{學期:true}, yearEnd }
+  // S.trip：這趟進世界的紀錄（試煉評分、全滅時核心掉一半）
+  // ======================================================================
+  const AC = D.ACADEMY || {};
+  const ARK = () => FP.CONFIG.game === 'ark';
+  const termOf = m => Math.floor((m - 1) / AC.termLen);            // 0、1、2
+  const mInTerm = m => (m - 1) % AC.termLen + 1;                   // 1～4
+  const isTrialM = m => mInTerm(m) === AC.termLen;
+  const BRANCH_W = () => Object.keys(D.WORLDS).filter(w => D.WORLDS[w].kind === 'branch');
+  const EXPLORE_W = () => Object.keys(D.WORLDS).filter(w => D.WORLDS[w].kind !== 'trial');
+  function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = R().int(0, i); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+  function calInit() {
+    S.cal = { y: 1, m: 1, done: false, doors: [], need: [], ranks: [], guided: {}, yearEnd: false, trial: null };
+    genDoors();
+  }
+  function genDoors() {
+    const C = S.cal, m = C.m;
+    C.done = false; C.trial = null;
+    if (mInTerm(m) === 1) C.need = shuffle(BRANCH_W());
+    if (isTrialM(m)) {
+      const kind = AC.trials[termOf(m)];
+      C.trial = kind === 'arena' ? 'arena' : shuffle(BRANCH_W())[0];
+      C.doors = [C.trial];
+      return;
+    }
+    if (m === 1) { C.doors = ['mist']; return; }
+    const n = termOf(m) === 0 ? AC.doorsFirstTerm[mInTerm(m) - 1] : AC.doors, d = [];
+    while (d.length < n && C.need.length) d.push(C.need.shift());
+    for (const w of shuffle(EXPLORE_W())) if (d.length < n && !d.includes(w)) d.push(w);
+    if (E.soulPending() && !d.includes('hp')) d[d.length - 1] = 'hp';   // 有魂核待救：廢棄醫院一定在門裡
+    C.doors = d;
+  }
+  E.cal = function () {
+    const C = S.cal; if (!C) return null;
+    return { y: C.y, m: C.m, term: termOf(C.m) + 1, inTerm: mInTerm(C.m), trial: isTrialM(C.m), done: C.done, yearEnd: C.yearEnd,
+      doors: C.doors.map(w => ({ id: w, name: D.WORLDS[w].name, kind: D.WORLDS[w].kind, trial: isTrialM(C.m) })),
+      label: C.yearEnd ? `第 ${C.y} 學年 結束` : `第 ${C.y} 學年 ${C.m} 月（${isTrialM(C.m) ? '試煉' : '探索'}）` };
+  };
+  function worldAreas(w) { return Object.keys(D.AREAS).filter(id => D.AREAS[id].world === w); }
+  E.enterDoor = function (w) {
+    const C = S.cal;
+    if (!C || !E.inCamp()) { log('探索之門在學院的大廳。', 'warn'); return false; }
+    if (C.yearEnd) { log('第一學年結束了。第二學年的門，會在之後的更新開放。', 'sys'); return false; }
+    if (C.done) { log('這個月已經進過世界了。到宿舍找梅姨「結束這個月」。', 'warn'); return false; }
+    if (!C.doors.includes(w)) return false;
+    if (pendLock()) return false;
+    for (const sl of S.ext.souls || []) sl.left--;
+    expireSouls();
+    const trial = isTrialM(C.m);
+    S.trip = { w, trial, m: C.m, t0: S.turn, kills: 0, caps: 0, faints: 0, boss: false, cores0: coreCounts(), won: 0 };
+    S.wps = ['camp'];
+    if (w === 'arena') { delete S.levels.arena; C.done = true; return E.enterArena(); }
+    for (const id of worldAreas(w)) delete S.levels[id];   // 每個月是新的一趟
+    const entry = trial ? w + '_t' : D.WORLDS[w].entry;
+    delete S.levels[entry];
+    C.done = true;
+    enterLevel(entry, 'wp');
+    log(`🚪 你推開了「${D.WORLDS[w].name}」的門${trial ? '（試煉：全年級同時進場，最深處有首領）' : ''}。`, 'sys');
+    save(); return true;
+  };
+  function coreCounts() { const o = {}; for (const b of S.p.bag) if (b.kind === 'mat' && /^core_/.test(b.id)) o[b.id] = (o[b.id] || 0) + b.n; return o; }
+  // 回到學院：這趟結束（試煉就評分）
+  function tripEnd(failed) {
+    const T0 = S.trip; if (!T0) return;
+    S.trip = null; S.wps = ['camp'];
+    if (failed) {   // 三隻都倒下：這趟撿到的核心掉一半
+      const now = coreCounts(); let lost = 0;
+      for (const id in now) { const g = now[id] - (T0.cores0[id] || 0), k = Math.floor(Math.max(0, g) / 2); if (k) { lost += k; for (let i = 0; i < k; i++) takeMat(id); } }
+      if (lost) log(`這趟撿到的核心掉了一半（${lost} 顆）。`, 'warn');
+    }
+    if (T0.trial) trialScore(T0, failed);
+  }
+  function trialScore(T0, failed) {
+    const sc = AC.score, A = S.arena;
+    let s;
+    if (T0.w === 'arena') s = (A ? A.res.filter(Boolean).length : 0) * sc.arenaWin + T0.faints * sc.faint;
+    else s = (T0.boss ? sc.boss : 0) + Math.max(0, sc.turnBase - (S.turn - T0.t0)) + T0.kills * sc.kill + T0.caps * sc.capture + T0.faints * sc.faint;
+    if (failed) s = Math.round(s / 2);
+    s = Math.max(0, Math.round(s));
+    const t = termOf(T0.m), grow = 1 + t * 0.15;
+    const board = D.CLASSMATES.slice(0, AC.yearClass - 1).map(c => ({ name: c.name, score: Math.round(c.power * grow * (0.8 + R()() * 0.4)) }));
+    board.push({ name: S.p.pname || '你', me: true, score: s });
+    board.sort((a, b) => b.score - a.score);
+    const rank = board.findIndex(x => x.me) + 1;
+    S.cal.ranks.push({ term: t + 1, w: T0.w, score: s, rank, of: board.length, top: board.slice(0, 10) });
+    log(`📋 試煉成績：${s} 分，全年級第 ${rank} 名（共 ${board.length} 人）。`, 'boss');
+    beat({ k: 'trial', world: D.WORLDS[T0.w].name, score: s, rank, of: board.length, boss: T0.boss, failed: !!failed });
+  }
+  E.ranks = () => (S.cal && S.cal.ranks) || [];
+  // 學期開始：照上一次試煉的排名發核心
+  function ration() {
+    const last = E.ranks()[E.ranks().length - 1]; if (!last) return;
+    const n = (AC.ration.find(r => last.rank <= r[0]) || [0, 1])[1];
+    const tier = Math.min(D.CORE.lv.length, termOf(S.cal.m) + 1), got = {};
+    const brs = E.beasts().map(u => u.main).filter(Boolean);
+    for (let i = 0; i < n; i++) {
+      const b = brs.length ? brs[i % brs.length] : R().pick(D.BRANCH_IDS), id = 'core_' + b + '_' + tier;
+      S.p.bag.push(mat(id)); got[id] = (got[id] || 0) + 1;
+    }
+    stackMats();
+    log(`📦 學生會發下本學期的核心配給（上次排名第 ${last.rank} 名）：${Object.keys(got).map(id => D.MATS[id].name + '×' + got[id]).join('、')}。`, 'loot');
+  }
+  function stackMats() {
+    const bag = S.p.bag, out = [];
+    for (const b of bag) { if (b.kind === 'mat') { const o = out.find(x => x.kind === 'mat' && x.id === b.id); if (o) { o.n += b.n; continue; } } out.push(b); }
+    S.p.bag.length = 0; out.forEach(x => S.p.bag.push(x));
+  }
+  E.endMonth = function () {
+    const C = S.cal;
+    if (!C || !E.inCamp()) return false;
+    if (C.yearEnd) return false;
+    if (!C.done) log('這個月沒有進世界就過去了。', 'warn');
+    E.monthTick();
+    C.m++;
+    if (C.m > AC.months) { yearEnd(); save(); return true; }
+    genDoors();
+    if (mInTerm(C.m) === 1) ration();
+    log(`📅 ${E.cal().label}。${C.trial ? '這個月是試煉：' + D.WORLDS[C.trial].name + '。' : '探索之門開了 ' + C.doors.length + ' 道。'}`, 'sys');
+    beat({ k: 'month', label: E.cal().label, trial: C.trial ? D.WORLDS[C.trial].name : '', doors: C.doors.map(w => D.WORLDS[w].name).join('、') });
+    save(); return true;
+  };
+  function yearEnd() {
+    const C = S.cal;
+    C.m = AC.months; C.yearEnd = true; C.doors = []; S.flags.y1_end = true;
+    log('🎓 第一學年結束。三年級的畢業典禮上，夏槿上台領了證書——之後，再也沒有人見過她。她的白狐不在畢業名單上。', 'boss');
+    log('第二學年會在之後的更新開放。你可以繼續在學院裡和你的獸相處。', 'sys');
+    beat({ k: 'yearEnd', y: C.y });
+  }
+  // 個別指導（柯以南）：每學期一次
+  E.canGuide = () => !!S.cal && !S.cal.guided[S.cal.y + '-' + termOf(S.cal.m)];
+  E.guide = function () {
+    if (!E.inCamp() || !E.canGuide()) return false;
+    S.cal.guided[S.cal.y + '-' + termOf(S.cal.m)] = true;
+    const p = S.p, n = Math.round(D.xpNeed(p.lvl) * AC.guidanceXp);
+    beastXp(n);
+    log(`📖 柯以南替${p.name}做了個別指導（經驗 +${n}）。他最後說了一句「長得真快啊」，又自己咳了兩聲。`, 'lvl');
+    save(); return true;
+  };
+  // 宿舍：陪伴（每隻每月一次，好感 +1）、私下相處（化形後、親密）
+  E.canKeep = u => !!S.cal && (u.keptM || '') !== S.cal.y + '-' + S.cal.m;
+  E.keep = function (uidv) {
+    const u = E.beasts().find(b => b.uid === uidv); if (!u || !E.inCamp() || !E.canKeep(u)) return false;
+    u.keptM = S.cal.y + '-' + S.cal.m; addAff(u, 1);
+    log(`🏠 你在小院裡陪${u.name}待了一晚。`, 'sys');
+    beat({ k: 'dorm', name: u.name, sp: D.CLASSES[u.cls].name, form: E.humanForm(u) ? '人形' : '獸形', aff: E.affName(u) });
+    save(); return true;
+  };
+  E.intimate = function (uidv) {
+    const u = E.beasts().find(b => b.uid === uidv); if (!u || !E.inCamp() || !E.canIntimate(u)) return false;
+    beat({ k: 'intimate', name: u.name, sp: D.CLASSES[u.cls].name, sex: u.bsex || '' });
+    log(`🌙 你把${u.name}留在房裡。`, 'sys'); save(); return true;
+  };
+  // 工坊（鐵頰）：符石做契約符
+  E.craftCharm = function (t) {
+    const need = D.CHARM_RECIPE[t]; if (!E.inCamp() || !need) return false;
+    if (E.matCount('rune') < need) { log(`符石不夠（要 ${need} 顆）。`, 'warn'); return false; }
+    for (let i = 0; i < need; i++) takeMat('rune');
+    S.p.bag.push(mat('charm' + t)); stackMats();
+    log(`🔨 鐵頰把 ${need} 顆符石敲成了一張${D.CHARMS[t].name}。`, 'loot'); save(); return true;
+  };
+  // 收購（老鼬）：放生並換錢
+  E.sellBeast = function (uidv) {
+    const u = (S.ext.pend && S.ext.pend.uid === uidv) ? S.ext.pend : bench().find(b => b.uid === uidv);
+    if (!u) return false;
+    const g = u.lvl * AC.sellPer;
+    if (!E.release(uidv)) return false;
+    S.gold += g; S.flags.sold = (S.flags.sold || 0) + 1;
+    log(`🦡 老鼬把${u.name}的契約收了過去，數給你 ${g} 金幣。牠被裝進籠子時，一直回頭看你。`, 'warn');
+    beat({ k: 'sold', name: u.name, sp: D.CLASSES[u.cls].name });
+    save(); return true;
+  };
+  // 圖鑑
+  function dexMark(type, k) {
+    if (!ARK() || !D.MONSTERS[type] || /^rb_|servant|bountyHunter/.test(type)) return;
+    const d = (S.dex = S.dex || {})[type] = S.dex[type] || { s: 0, k: 0, c: 0 };
+    d.s = 1; if (k !== 's') d[k]++;
+  }
+  E.dex = function () {
+    const types = Object.keys(D.MONSTERS).filter(t => !/^rb_|servant|bountyHunter/.test(t)), dx = S.dex || {};
+    const seen = types.filter(t => dx[t] && dx[t].s).length, r = seen / types.length;
+    let title = ''; for (const [th, nm] of D.CODEX_TITLES) if (r >= th) title = nm;
+    return { list: types.map(t => ({ type: t, name: D.MONSTERS[t].name, ch: D.MONSTERS[t].ch, wild: !!D.MONSTERS[t].wild, boss: !!D.MONSTERS[t].boss, ...(dx[t] || { s: 0, k: 0, c: 0 }) })),
+      seen, total: types.length, title };
+  };
+  { const ft0 = E.finishTurn;
+    E.finishTurn = function () {
+      const r = ft0.apply(this, arguments);
+      if (ARK() && S.lv && S.lv.vis) for (const m of S.lv.mons) if (m.hp > 0 && !m.hidden && S.lv.vis[m.x + m.y * S.lv.w]) dexMark(m.type, 's');
+      return r;
+    };
+  }
+  // ---- 魂核 ----
+  // 死亡：試煉（不含鬥技場）裡倒下，或狂化失控時倒下。最後一隻契約獸不會死，只會倒下（這趟失敗）
+  function shouldDie(u) { return ARK() && D.EVO && ((S.lv.area.trial) || RG.stage(ensureBeast(u).rage) >= 3); }
+  function soulify(u) {
+    S.roster = S.roster.filter(r => r !== u);
+    const keep = JSON.parse(JSON.stringify(u)); keep.down = false; keep.status = {}; keep.buffs = {};
+    (S.ext.souls = S.ext.souls || []).push({ u: keep, left: AC.soulLeft });
+    log(`💀 ${u.name}沒有再站起來。牠的身體散成光，只留下一顆微微跳動的魂核。（${AC.soulLeft} 次進世界內，從廢棄醫院帶回魂燈芯就能喚回牠）`, 'death');
+    beat({ k: 'soul', name: u.name, sp: D.CLASSES[u.cls].name, area: S.lv.area.name });
+  }
+  E.souls = () => (S.ext && S.ext.souls) || [];
+  function expireSouls() {
+    const L = S.ext.souls || [];
+    for (const sl of L.filter(x => x.left <= 0)) { log(`🕯️ ${sl.u.name}的魂核熄滅了。孵化廊裡那個位子，空了下來。`, 'death'); beat({ k: 'soulGone', name: sl.u.name }); }
+    S.ext.souls = L.filter(x => x.left > 0);
+  }
+  function soulBack(i, rebirth) {
+    const L = E.souls(), sl = L[i];
+    if (!sl || !E.inCamp()) return null;
+    if (E.beasts().length >= FP.CONFIG.party.rosterMax) { log('契約位滿了，要先放生一隻才能喚回。', 'warn'); return null; }
+    const u = sl.u;
+    if (rebirth) {
+      Object.assign(u, { lvl: 1, xp: 0, evo: 0, main: null, sub: null, bc: {}, cores: 0, bornDone: false, skills: {}, skillPts: 1, attrPts: 0,
+        alloc: { str: 0, dex: 0, vit: 0, ene: 0 }, rage: RG.blank(), aff: Math.floor(u.aff / 2), hotbar: new Array(D.HOTBAR).fill(null), cd: {} });
+      ensureBeast(u);
+    }
+    const m = E.beastMax(u); u.hp = m.hp; u.mp = m.mp; u.down = false;
+    S.roster.push(u); L.splice(i, 1);
+    return u;
+  }
+  E.reviveSoul = function (i) {
+    if (!E.matCount('wick')) { log('要先從廢棄醫院帶回魂燈芯。', 'warn'); return false; }
+    const u = soulBack(i, false); if (!u) return false;
+    takeMat('wick');
+    log(`🕯️ 魂燈芯點亮了魂核。${u.name}睜開眼睛，認出了你。`, 'lvl');
+    beat({ k: 'revive', name: u.name, sp: D.CLASSES[u.cls].name });
+    save(); return true;
+  };
+  E.rebirthSoul = function (i) {
+    const u = soulBack(i, true); if (!u) return false;
+    log(`🥚 魂核在孵化廊裡變回一顆蛋，破殼的是幼小的${u.name}。牠不記得學過的招式，卻一下子就蹭到你腳邊。`, 'lvl');
+    beat({ k: 'rebirth', name: u.name, sp: D.CLASSES[u.cls].name });
+    save(); return true;
+  };
+
   E.respawn = function () {
     if (S.arena && S.arena.active) arenaLose('倒下');
+    if (ARK() && S.trip) S.trip.failed = true;
     const lost = Math.floor(S.gold * 0.1);
     beat({ k: 'death', area: S.lv.area.name, by: S.lastHit || '' });
     S.gold -= lost; S.dead = false;

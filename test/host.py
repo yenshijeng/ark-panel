@@ -27,9 +27,9 @@ with sync_playwright() as p:
     check('看過後紅點消失', fr.locator('#noticeModal.hidden').count() == 1 and fr.locator('#noticeDot.hidden').count() == 1)
     fr.locator('.classcard').nth(0).click(); fr.locator('#idName').fill('莉茵'); fr.locator('input[name=idSex][value=女]').check(); fr.locator('#btnStartGame').click(); pg.wait_for_timeout(400)
     check('劇情列顯示', fr.locator('#embedBar:not(.hidden)').count() == 1)
-    # 撞伊蘿絲 → 交談
+    # 撞溫禾 → 交談
     f = pg.frames[1]
-    f.evaluate("()=>{const S=FP.E.state();S.p.x=6;S.p.y=8;}")
+    f.evaluate("()=>{const S=FP.E.state();S.p.x=8;S.p.y=12;}")
     f.evaluate("()=>{document.dispatchEvent(new KeyboardEvent('keydown',{code:'ArrowLeft',key:'ArrowLeft'}))}"); pg.wait_for_timeout(700)
     check('交談鈕出現', fr.locator('#btnTalkAI:not(.hidden)').count() == 1)
     fr.locator('#btnTalkAI').click(); pg.wait_for_timeout(300)
@@ -38,7 +38,7 @@ with sync_playwright() as p:
     sent = pg.evaluate('window.SENT')
     check('送出一則', len(sent) == 1)
     print('   ', sent[0][:160].replace('\n',' | '))
-    check('含交談與狀態區塊（狀態在前、行動在後、帶名字性別）', '"name":"莉茵","sex":"女"' in sent[0] and sent[0].rstrip().endswith('【交談：伊蘿絲修女】妳還好嗎？') and sent[0].startswith('[[ARK]]') and '[[ARK]]' in sent[0] and '"area":"灰燼哨站"' in sent[0])
+    check('含交談與狀態區塊（狀態在前、行動在後、帶名字性別）', '"name":"莉茵","sex":"女"' in sent[0] and sent[0].rstrip().endswith('【交談：溫禾】妳還好嗎？') and sent[0].startswith('[[ARK]]') and '[[ARK]]' in sent[0] and '"area":"方舟學院"' in sent[0])
     check('劇情頁讀到 AI 回覆', fr.locator('.st-a').count() >= 1 and '伊蘿絲' in fr.locator('#storyList').inner_text())
     pg.screenshot(path=os.path.join(outd, 'm5_story.png'))
     # 選項鈕
@@ -47,7 +47,7 @@ with sync_playwright() as p:
     check('AI 選項鈕送出（數字選項轉按鈕）', len(sent) == 2 and sent[1].rstrip().endswith('坐到她身邊'))
     # 劇情節點：進迷霧森林
     fr.locator('#btnStoryClose').click()
-    f.evaluate("()=>{FP.E.useWaypoint('mist');}"); pg.wait_for_timeout(300)
+    f.evaluate("()=>{FP.E.enterDoor('mist');}"); pg.wait_for_timeout(300)
     f.evaluate("()=>{document.dispatchEvent(new KeyboardEvent('keydown',{code:'Space',key:' '}))}"); pg.wait_for_timeout(500)
     check('待播徽章', '1' in fr.locator('#beatN').inner_text())
     # 原生聊天自己打字 → beforeSend 附上

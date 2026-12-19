@@ -15,7 +15,7 @@ with sync_playwright() as p:
     pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.on('dialog', lambda d: d.accept())
     pg.goto('http://127.0.0.1:8767/index.html'); pg.wait_for_timeout(1200)
-    pg.locator('.classcard').nth(3).click(); pg.fill('#idName', '凜'); pg.click('#btnStartGame'); pg.wait_for_timeout(600)
+    pg.locator('.classcard').nth(3).click(); pg.fill('#idName', '凜'); pg.click('#btnStartGame'); pg.wait_for_timeout(600); pg.evaluate('FP.E._arkWps()')
     ev = pg.evaluate
     # 資料完整：每個技能都有說明、別名都指到存在的技能
     r = ev("""(()=>{const D=FP.DATA,bad=[];for(const t in D.TREES)for(const id of D.TREES[t].skills){const s=D.SKILLS[id];

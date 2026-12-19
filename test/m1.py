@@ -17,7 +17,7 @@ with sync_playwright() as p:
     pg.goto(f'http://127.0.0.1:8766/index.html'); pg.wait_for_timeout(1200)
     names = pg.evaluate("[...document.querySelectorAll('.classcard .cc-name')].map(x=>x.textContent)")
     check('開局列出 6 種物種', names == ['狐', '犬', '貓', '虎', '鷹', '兔'])
-    pg.locator('.classcard').nth(0).click(); pg.fill('#idName', '凜'); pg.click('#btnStartGame'); pg.wait_for_timeout(600)
+    pg.locator('.classcard').nth(0).click(); pg.fill('#idName', '凜'); pg.click('#btnStartGame'); pg.wait_for_timeout(600); pg.evaluate('FP.E._arkWps()')
     st = pg.evaluate("(()=>{const S=FP.E.state();return {kind:S.p.kind,name:S.p.name,pname:S.p.pname,cls:S.p.cls,w:!!S.p.equip.weapon,cl:FP.E.contract().lvl,bag:S.p.bag.length}})()")
     check('本命獸在場（狐、沒有武器、訓練師名字凜）', st['kind'] == 'beast' and st['cls'] == 'fox' and not st['w'] and st['pname'] == '凜' and st['cl'] == 1)
     check('天生攻擊有傷害', pg.evaluate("FP.E.state().st.dmax") >= 4)
