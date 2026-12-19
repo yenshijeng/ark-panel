@@ -502,6 +502,7 @@
   }
   function render() {
     const S = E.state(), lv = S.lv, p = S.p;
+    document.body.classList.toggle('night', !!(E.isNight && E.isNight() && lv.area.type === 'camp'));
     if (curLevel !== lv) buildLevel(lv);
     const inRange = targetCells(S);
 

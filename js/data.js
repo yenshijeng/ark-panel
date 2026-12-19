@@ -753,6 +753,16 @@
       '#TTTT....TTTT#',
       '#TTTTT..TTTTT#',
       '##############'], [7, 1], '🌲', back(7, 0, 9, 9), [at(laoyou, 7, 5)]);
+    // 白天／晚上：這個月進過世界、回到學院以後就是晚上（睡覺＝結束這個月）。沒列的人白天晚上都在原處
+    D.ACADEMY_SCENES = ['academy', 'ac_class', 'ac_lib', 'ac_dine', 'ac_dorm', 'ac_hatch', 'ac_craft', 'ac_gate'];
+    D.NIGHT = {
+      xiajin: ['ac_lib', 6, 4],        // 夜裡一個人站在畢業名冊前（伏筆）
+      bairuoheng: ['academy', 13, 4],  // 學生會巡夜
+      keyinan: ['ac_dine', 7, 6],      // 在食堂喝茶，嘴比白天鬆
+      muxingli: ['academy', 11, 8],    // 坐在中庭看傳送點的光
+      wenhe: ['ac_dorm', 8, 3],        // 同寮，回宿舍
+      qishuo: ['ac_dorm', 9, 7]
+    };
     for (const id of ['ac_class', 'ac_lib', 'ac_dine', 'ac_dorm', 'ac_hatch', 'ac_craft', 'ac_gate'])
       D.AREAS[id] = { id, name: D.CAMPS[id].name, type: 'camp', w: 14, h: 10, mlvl: 0, monsters: [], camp: id, fixCamp: id };
   })();

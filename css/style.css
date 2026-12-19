@@ -686,3 +686,6 @@ body.wide #skills .skill .ico .icn { width: 32px; height: 32px; }
 .cell.door { box-shadow: inset 0 0 0 2px rgba(255,214,140,.55); }
 body.tx .cell.door { box-shadow: inset 0 0 0 2px rgba(255,214,140,.55), 0 0 10px rgba(255,200,120,.35); }
 .doorfx .wp-lb { color: #ffe6b0; }
+/* ark M7：學院的晚上——畫面暗一點、偏藍 */
+body.night #tiles { filter: brightness(.62) saturate(.8) hue-rotate(-12deg); transition: filter .6s; }
+body.night #world::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 50%, rgba(255,210,140,.10), rgba(20,30,70,.28) 70%); }

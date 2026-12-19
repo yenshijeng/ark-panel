@@ -384,6 +384,18 @@
   function npcAt(lv, x, y) { return lv.npcs ? lv.npcs.find(n => n.x === x && n.y === y && npcShown(n)) || null : null; }
   E.npcAt = (x, y) => npcAt(S.lv, x, y);
   E.doors = () => (S.lv && S.lv.doors) || [];
+  // ark M7：白天／晚上與 NPC 的位置
+  E.isNight = () => !!(FP.CONFIG.game === 'ark' && S && S.cal && (S.cal.done || S.cal.yearEnd) && !S.trip);
+  function sceneNpcs(cid) {
+    const night = E.isNight(), out = [];
+    for (const sid of D.ACADEMY_SCENES || []) for (const n of (D.CAMPS[sid] || {}).npcs || []) {
+      const nt = night && D.NIGHT[n.id], at = nt ? nt : [sid, n.x, n.y];
+      if (at[0] === cid) out.push(Object.assign({}, n, { x: at[1], y: at[2] }));
+    }
+    return out;
+  }
+  function placeNpcs(lv) { if (lv && FP.CONFIG.game === 'ark' && (D.ACADEMY_SCENES || []).includes(lv.campId)) lv.npcs = sceneNpcs(lv.campId); }
+  E._placeNpcs = () => placeNpcs(S.lv);
   E.goScene = id => { if (!E.inCamp() || !D.AREAS[id] || D.AREAS[id].type !== 'camp') return false; enterLevel(id); save(); return true; };   // 測試與除錯用：直接換到學院的某個場景
   E.npcs = () => (S.lv.npcs || []).filter(npcShown);
   E.inCamp = () => !!(S.lv && S.lv.area.type === 'camp');
@@ -445,6 +457,7 @@
     for (const a of S.allies) placeAlly(a);
     S.p.deep = Math.max(S.p.deep || 1, lv.area.mlvl);
     S.p.inTown = lv.area.type === 'camp';
+    placeNpcs(lv);
     if (FP.CONFIG.game === 'ark') placeWick(lv);
     wardenify(lv);
     if (S.p.inTown) reviveBench();
@@ -1603,6 +1616,7 @@
       if (!passable(S.lv, S.p.x, S.p.y)) { const st = (D.CAMPS[S.lv.campId] || D.CAMPS.ash).start; S.p.x = st[0]; S.p.y = st[1]; }
       for (const a of S.allies) if (!passable(S.lv, a.x, a.y)) { a.x = S.p.x; a.y = S.p.y; }
     }
+    placeNpcs(S.lv);
     updateFov();
     log('讀取存檔。', 'sys');
     return true;
@@ -3015,7 +3029,7 @@
       if (FP.CONFIG.game !== 'ark' || !S || !S.p || S.p.kind !== 'beast') return snap0();
       const p = S.p, c = E.cal(), T0 = S.trip;
       const o = { name: p.pname, sex: p.sex, age: p.age || 20, job: p.job || '', look: p.look || '',
-        when: c ? c.label : '', where: S.lv.area.name, ...(T0 ? { trip: T0.trial ? '試煉中' : '探索中' } : {}) };
+        when: c ? c.label + (E.inCamp() ? (E.isNight() ? '・晚上' : '・白天') : '') : '', where: S.lv.area.name, ...(T0 ? { trip: T0.trial ? '試煉中' : '探索中' } : {}) };
       o.beasts = E.beasts().map((u, i) => ({ name: u.name, sp: D.CLASSES[u.cls].name, sex: u.bsex || '', temper: u.temper || '', lvl: u.lvl, stage: D.EVO.stages[u.evo || 0],
         form: E.humanForm(u) ? '人形（成年，保留物種的耳尾等特徵，會說話）' : '獸形（不會說人話）', aff: E.affName(u), rage: E.rageName(u),
         ...(u.main ? { br: D.BRANCHES[u.main].name } : {}), ...(i === 0 && !E.inCamp() ? { out: true } : {}), ...(u.down ? { down: true } : {}), intimate: E.canIntimate(u) }));
@@ -3346,6 +3360,7 @@
     if (C.m > AC.months) { yearEnd(); save(); return true; }
     genDoors();
     if (mInTerm(C.m) === 1) ration();
+    placeNpcs(S.lv);
     log(`📅 ${E.cal().label}。${C.trial ? '這個月是試煉：' + D.WORLDS[C.trial].name + '。' : '探索之門開了 ' + C.doors.length + ' 道。'}`, 'sys');
     beat({ k: 'month', label: E.cal().label, trial: C.trial ? D.WORLDS[C.trial].name : '', doors: C.doors.map(w => D.WORLDS[w].name).join('、') });
     save(); return true;
