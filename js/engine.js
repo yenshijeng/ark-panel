@@ -156,6 +156,8 @@
       if (it.def) st.def += it.def;
       for (const k in it.mods) st[k] = (st[k] || 0) + it.mods[k];
     }
+    // ark：契約獸沒拿武器時用物種的天生攻擊（爪、牙、法術）
+    if (!p.equip.weapon && c.dmg) { st.dmin = c.dmg[0] + Math.floor(lv * (c.dmgUp || 0)); st.dmax = c.dmg[1] + Math.floor(lv * (c.dmgUp || 0) * 1.5); }
     for (const a of D.ATTRS) a.apply(st, st[a.key]);
     // 弓：傷害吃敏捷而不是力量
     const wb = p.equip.weapon && !p.equip.weapon.unid && D.BASES[p.equip.weapon.base];
@@ -236,7 +238,7 @@
       still: !!md.still, poison: !!md.poison, healer: !!md.healer, chill: !!md.chill, burst: !!md.burst, innate: md.innate ? md.innate.slice() : null,
       knock: !!md.knock, revive: !!md.revive, poisonBurst: !!md.poisonBurst, enrage: !!md.enrage, curse: !!md.curse, behind: !!md.behind,
       undead: !!md.undead, res: md.res || null, hidden: !!md.burrow, guard: !!md.guard,
-      awake: false, kind: 'monster', faction: 'enemy', ctrl: 'ai', status: {}, buffs: {}, cd: {}, skills: {} };
+      awake: false, kind: 'monster', faction: 'enemy', ctrl: 'ai', status: {}, buffs: {}, cd: {}, skills: {}, wild: md.wild || null };
   }
 
   function spawnMonsters(lv, rng) {
@@ -438,6 +440,7 @@
     S.p.deep = Math.max(S.p.deep || 1, lv.area.mlvl);
     S.p.inTown = lv.area.type === 'camp';
     wardenify(lv);
+    if (S.p.inTown) reviveBench();
     if (S.p.inTown) { lv.seen.fill(1); refreshShop(); refreshBlack(); checkCarry(); if (lv.campId === 'oasis') { giveCure(); mineIncome(); } }
     if (!S.p.inTown && chOf(lv) === 2) { S.flags.cure_armed = true; S.flags.mine_armed = true; S.flags.job_armed = true; rollHunters(lv); }
     if (!S.p.inTown && !S.flags['visit_' + id]) {
@@ -641,18 +644,26 @@
     }
   }
 
+  // ark M1：契約等級（訓練師）＝契約獸等級的天花板；低於契約等級的獸經驗 ×2
   function gainXp(n) {
-    const p = S.p;
+    const X = S.ext = S.ext || {}, p = S.p;
+    X.clv = X.clv || 1; X.cx = X.cx || 0;
+    if (X.clv < D.MAX_LVL) {
+      X.cx += n;
+      while (X.clv < D.MAX_LVL && X.cx >= D.xpNeed(X.clv)) { X.cx -= D.xpNeed(X.clv); X.clv++; log(`⬆ 契約等級升到 ${X.clv}！契約獸能長到 ${X.clv} 級了。`, 'lvl'); }
+      if (X.clv >= D.MAX_LVL) X.cx = 0;
+    }
     if (p.lvl >= D.MAX_LVL) return;
-    p.xp += n;
-    while (p.lvl < D.MAX_LVL && p.xp >= D.xpNeed(p.lvl)) {
+    p.xp += p.lvl < X.clv ? n * 2 : n;
+    while (p.lvl < X.clv && p.xp >= D.xpNeed(p.lvl)) {
       p.xp -= D.xpNeed(p.lvl); p.lvl++;
       p.attrPts += 5; p.skillPts += 1;
       recalc();
       p.hp = Math.min(S.st.maxhp, p.hp + Math.floor(S.st.maxhp * 0.5));
       p.mp = S.st.maxmp;
-      log(`⬆ 你升到了 ${p.lvl} 級！獲得 5 屬性點、1 技能點。`, 'lvl');
+      log(`⬆ ${p.name}升到了 ${p.lvl} 級！獲得 5 屬性點、1 技能點。`, 'lvl');
     }
+    if (p.lvl >= X.clv) p.xp = Math.min(p.xp, D.xpNeed(p.lvl) - 1);
     if (p.lvl >= D.MAX_LVL) p.xp = 0;
   }
 
@@ -1142,6 +1153,7 @@
   E.mercHirePrice = id => Math.round(E.mercHireLevel() * D.MERC_PRICE.hire * ((id && D.MERCS[id].priceMul) || 1));
   E.mercRevivePrice = a => a.lvl * D.MERC_PRICE.revive;
   E.canHire = function (id) {
+    if (FP.CONFIG.game === 'ark') return '御獸學院不雇傭兵：你的同伴是契約獸';
     const md = D.MERCS[id];
     if (S.roster.some(r => r.mid === id)) return '已經在名冊裡';
     if (md.needCorr && CG.stage(S.p.corr) < md.needCorr) return `她只跟隨腐化「${D.CORRUPTION.stages[md.needCorr]}」以上的人`;
@@ -1343,6 +1355,7 @@
         while (p.corrTick >= D.CORRUPTION.corruptTurns) { p.corrTick -= D.CORRUPTION.corruptTurns; E.addCorruption(1); }
       }
     }
+    if (S.dead) beastFallen();
     updateFov();
     save();
     return true;
@@ -1437,9 +1450,10 @@
       attrPts: 0, skillPts: 1, skills: {}, hotbar: new Array(D.HOTBAR).fill(null), cd: {}, aura: null, buffs: {}, respecs: 0,
       equip: {}, bag: [], belt: [null, null, null, null], rk: { on: true, anon: false },
       pname: (who && who.name) || (D.CLASSES[cls].defNames && who && who.sex ? D.CLASSES[cls].defNames[who.sex] : D.CLASSES[cls].defName), sex: (who && who.sex) || '男', look: (who && who.look) || '' };
-    S.p.equip.weapon = makeItem(c.start[0], 1, 'normal');
-    S.p.equip.armor = makeItem(c.start[1], 1, 'normal');
-    Object.assign(S.p, { uid: uid++, kind: 'player', faction: 'player', ctrl: 'player', playable: true, name: c.name, ch: c.ch });
+    if (c.start[0]) S.p.equip.weapon = makeItem(c.start[0], 1, 'normal');
+    if (c.start[1]) S.p.equip.armor = makeItem(c.start[1], 1, 'normal');
+    Object.assign(S.p, { uid: uid++, kind: 'beast', faction: 'player', ctrl: 'player', playable: true, name: (who && who.beast) || c.beastName || c.name, ch: c.ch, bsex: (who && who.bsex) || c.defSex, honmei: true });
+    S.ext = { clv: 1, cx: 0, pend: null };
     S.p.corr = CG.blank();
     S.p.bag.push(mat('scroll_id', 2));
     S.p.bag.push(mat('scroll_tp', 2));
@@ -1513,7 +1527,7 @@
     if (!d || !d.p || !(d.v >= 1 && d.v <= 4) || (d.ns && d.ns !== FP.CONFIG.game)) return false;
     S = blankState(d.seed);
     S.rng = FP.RNG((d.seed ^ 0x9e3779b9 ^ (d.turn * 2654435761)) >>> 0);
-    S.ext = d.ext || {};
+    S.ext = d.ext || {}; S.ext.clv = S.ext.clv || 1; S.ext.cx = S.ext.cx || 0;
     S.roster = d.roster || [];
     S.allies = S.roster.filter(r => (d.allyIds || []).includes(r.uid));
     for (const r of S.roster) if (r.mid) mercRecalc(r);
@@ -1610,7 +1624,7 @@
     if (t === T.QUICK) { p.status.stuck = 1; log('腳下一軟——你陷進了流沙，下一步得先把腳拔出來。', 'warn'); }
     endTurn();
     // 傳送門：營地那座帶你回原地；野外那座帶你回營地
-    if (t === T.PORTAL && E.inCamp()) { if (S.portal) returnThroughPortal(); else log('傳送門是熄的。用回城卷軸開過門，這裡才會亮。', 'floor'); }
+    if (t === T.PORTAL && E.inCamp()) { if (pendLock()) {} else if (S.portal) returnThroughPortal(); else log('傳送門是熄的。用回城卷軸開過門，這裡才會亮。', 'floor'); }
     else if (S.portal && S.portal.id === lv.id && S.portal.x === nx && S.portal.y === ny) { enterLevel(homeCamp(), 'portal'); log(`🌀 你穿過傳送門，回到了${campName()}。`, 'sys'); }
     return true;
   };
@@ -1822,6 +1836,7 @@
   };
   E.useWaypoint = function (id) {
     S.wpOpen = false;
+    if (pendLock()) return false;
     if (!S.wps.includes(id) || id === S.lv.id) return false;
     if (id === 'city' && E.citySealed()) { log('🎯 下城區的傳送點被城衛封住了。重金懸賞在身，只能從枯運河走進城。', 'warn'); return false; }
     enterLevel(id, 'wp');
@@ -1854,6 +1869,7 @@
   E.useStairs = function () {
     if (S.dead) return false;
     const lv = S.lv, t = lv.map[S.p.x + S.p.y * lv.w], here = (o) => o && o.x === S.p.x && o.y === S.p.y;
+    if (pendLock()) return false;
     const go = (id, where, verb) => { enterLevel(id, where); log(`你${verb}${S.lv.area.name}。`, 'sys'); save(); return true; };
     if (t === T.NEXT && lv.area.next) return go(lv.area.next, 'up', '來到了');
     if (t === T.DOWN) {
@@ -2558,12 +2574,131 @@
     save(); return true;
   };
 
+  // ======================================================================
+  // ark M1：契約獸（名冊 3 隻、一次上場 1 隻、切換、收服、放生）
+  // S.p＝在場的獸；S.roster＝待命的獸；S.ext.pend＝契約位滿時帶回來、還沒決定的幼體
+  // 訓練師的東西（背包、腰帶、倉庫、名字…）放在在場那隻獸身上，換獸時一起搬過去
+  // ======================================================================
+  const TR_KEYS = ['bag', 'belt', 'stash', 'shop', 'black', 'rk', 'pname', 'sex', 'look', 'cheat', 'tamp', 'inTown', 'amberStock', 'deep'];
+  const bench = () => S.roster.filter(u => u.kind === 'beast');
+  E.beasts = () => [S.p].concat(bench());
+  E.pending = () => (S.ext && S.ext.pend) || null;
+  E.contract = () => ({ lvl: (S.ext && S.ext.clv) || 1, xp: (S.ext && S.ext.cx) || 0, need: D.xpNeed((S.ext && S.ext.clv) || 1) });
+  // 某隻獸的生命上限（待命的獸沒有 S.st，借用一下 recalc 算）
+  E.beastMax = function (u) {
+    if (u === S.p) return { hp: S.st.maxhp, mp: S.st.maxmp };
+    const keep = S.p, kst = S.st;
+    S.p = u; recalc(); const r = { hp: S.st.maxhp, mp: S.st.maxmp };
+    S.p = keep; S.st = kst; recalc();
+    return r;
+  };
+  function swapIn(u) {
+    const old = S.p;
+    for (const k of TR_KEYS) if (k in old) { u[k] = old[k]; delete old[k]; }
+    u.x = old.x; u.y = old.y; old.ctrl = 'ai'; u.ctrl = 'player';
+    S.roster = S.roster.filter(r => r !== u); S.roster.push(old);
+    S.p = u; u.status = u.status || {}; u.buffs = u.buffs || {}; u.cd = u.cd || {};
+    recalc();
+    if (u.hp > S.st.maxhp) u.hp = S.st.maxhp;
+    if (u.mp > S.st.maxmp || u.mp == null) u.mp = S.st.maxmp;
+    S.target = null; S.mode = 'normal';
+    updateFov();
+  }
+  E.canSwap = function (uidv) {
+    const u = bench().find(r => r.uid === uidv);
+    if (!u) return '找不到這隻契約獸';
+    if (u.down) return `${u.name}倒下了，要回學院才會醒`;
+    if (S.dead) return '';
+    return '';
+  };
+  // 換上另一隻（在野外要花 1 回合；在學院不花）
+  E.swapBeast = function (uidv) {
+    if (E.canSwap(uidv)) return false;
+    const u = bench().find(r => r.uid === uidv), from = S.p.name;
+    swapIn(u);
+    log(`🔄 ${from}退下，${u.name}上場。`, 'sys');
+    if (S.lv.area.type === 'camp') { save(); return true; }
+    endTurn(); return true;
+  };
+  // 在場的獸倒下：還有能上場的就換上，全部倒下才是真的倒下
+  function beastFallen() {
+    const next = bench().find(u => !u.down && u.hp > 0);
+    if (!next) return;
+    const fell = S.p;
+    fell.down = true; fell.hp = 0; fell.status = {}; fell.buffs = {};
+    swapIn(next);
+    S.dead = false;
+    log(`💔 ${fell.name}倒下了。${next.name}衝了上來！`, 'death');
+    if (!next.hp) next.hp = 1;
+  }
+  function reviveBench() {
+    for (const u of bench()) if (u.down || u.hp <= 0) { u.down = false; u.hp = 1e6; u.mp = 1e6; u.status = {}; }
+    for (const u of bench()) { const m = E.beastMax(u); u.hp = Math.min(u.hp, m.hp); u.mp = Math.min(u.mp, m.mp); }
+  }
+  function pendLock() {
+    if (!S.ext || !S.ext.pend || S.lv.area.type !== 'camp') return false;
+    log(`🐾 ${S.ext.pend.name}還在等你決定。契約位只有 3 個：先放生一隻（可以是牠），才能出門。`, 'warn');
+    return true;
+  }
+  function makeBeast(sp, o) {
+    const c = D.CLASSES[sp];
+    let nm = (o && o.name) || c.beastName || c.name;
+    const used = S.p ? E.beasts().concat(S.ext && S.ext.pend ? [S.ext.pend] : []).map(u => u.name) : [];
+    if (used.includes(nm)) { let k = 2; while (used.includes(nm + k)) k++; nm += k; }   // 同名的加編號：小狐2
+    const u = { uid: uid++, cls: sp, kind: 'beast', faction: 'player', ctrl: 'ai', playable: true, name: nm, ch: c.ch,
+      bsex: (o && o.bsex) || c.defSex, born: (o && o.born) || null, lvl: 1, xp: 0, hp: 1e6, mp: 1e6, alloc: { str: 0, dex: 0, vit: 0, ene: 0 }, attrPts: 0, skillPts: 1,
+      skills: {}, hotbar: new Array(D.HOTBAR).fill(null), cd: {}, aura: null, buffs: {}, status: {}, respecs: 0, equip: {}, corr: CG.blank(), down: false };
+    const m = E.beastMax(u); u.hp = m.hp; u.mp = m.mp;
+    return u;
+  }
+  E.makeBeast = makeBeast;
+  // 收服：相鄰、生命 30% 以下的野生幼體
+  E.captureTarget = function () {
+    return S.lv.mons.find(m => m.wild && m.hp > 0 && cheb(S.p.x, S.p.y, m.x, m.y) <= 1 && m.hp / m.maxhp <= D.CAPTURE.hpLine) || null;
+  };
+  E.captureChance = function (m) {
+    const C = D.CAPTURE, r = m.hp / m.maxhp;
+    return Math.min(C.max, C.base + Math.max(0, C.hpLine - r) * C.perPct);
+  };
+  E.capture = function () {
+    if (S.dead) return false;
+    const m = E.captureTarget();
+    if (!m) { log('身邊沒有可以締約的幼體（要相鄰，生命在三成以下）。', 'warn'); return false; }
+    if (R()() < E.captureChance(m)) {
+      S.lv.mons = S.lv.mons.filter(x => x !== m);
+      const u = makeBeast(m.wild, { born: S.lv.area.elem || null });
+      fx({ k: 'float', x: m.x, y: m.y, t: '締約！', c: 'heal' });
+      if (E.beasts().length < FP.CONFIG.party.rosterMax) { S.roster.push(u); log(`🤝 締約成功！${u.name}（${D.CLASSES[u.cls].name}）成了你的契約獸。`, 'lvl'); }
+      else { S.ext.pend = u; log(`🤝 締約成功！但契約位滿了。${u.name}先跟你回學院，回去之後要決定放生誰。`, 'lvl'); }
+      beat({ k: 'capture', name: u.name, sp: D.CLASSES[u.cls].name, area: S.lv.area.name });
+    } else {
+      fx({ k: 'float', x: m.x, y: m.y, t: '失敗', c: 'miss' });
+      if (R()() < D.CAPTURE.fleeOnFail) { S.lv.mons = S.lv.mons.filter(x => x !== m); log(`${m.name}掙脫了契約，逃進了霧裡。`, 'warn'); }
+      else log(`締約失敗，${m.name}還在掙扎。`, 'warn');
+    }
+    endTurn(); return true;
+  };
+  // 放生（只能在學院；在場的獸要先換下來）
+  E.release = function (uidv) {
+    if (S.lv.area.type !== 'camp') { log('放生要回學院再做。', 'warn'); return false; }
+    const X = S.ext;
+    if (X.pend && X.pend.uid === uidv) { log(`你放開了${X.pend.name}。牠回頭看了你一眼，走進了霧裡。`, 'sys'); X.pend = null; save(); return true; }
+    const u = bench().find(r => r.uid === uidv);
+    if (!u) { log(uidv === S.p.uid ? '在場的契約獸要先換下來，才能放生。' : '找不到這隻契約獸。', 'warn'); return false; }
+    S.roster = S.roster.filter(r => r !== u);
+    log(`你解除了和${u.name}的契約。校門外，有人會把牠收走。`, 'sys');
+    (X.released = X.released || []).push({ name: u.name, cls: u.cls, lvl: u.lvl, turn: S.turn });
+    if (X.pend && E.beasts().length < FP.CONFIG.party.rosterMax) { S.roster.push(X.pend); log(`${X.pend.name}正式成了你的契約獸。`, 'lvl'); X.pend = null; }
+    save(); return true;
+  };
+
   E.respawn = function () {
     const lost = Math.floor(S.gold * 0.1);
     beat({ k: 'death', area: S.lv.area.name, by: S.lastHit || '' });
     S.gold -= lost; S.dead = false;
     S.p.hp = S.st.maxhp; S.p.mp = S.st.maxmp; S.target = null; S.mode = 'normal'; S.turnPending = false;
-    S.p.buffs = {}; S.p.status = {}; recalc();
+    S.p.buffs = {}; S.p.status = {}; S.p.down = false; recalc();
+    reviveBench();
     enterLevel(homeCamp(), 'start');
     log(`你在${campName()}醒來，遺失了 ${lost} 金幣。`, 'sys');
     save(); return true;

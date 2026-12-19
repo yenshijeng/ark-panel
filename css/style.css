@@ -638,3 +638,13 @@ body.wide #skills .skill .ico .icn { width: 32px; height: 32px; }
 #top .bounty.b1 { background: #4a3a1e; color: #f0c860; }
 #top .bounty.b2 { background: #5a2a1a; color: #ff9a5a; }
 #top .bounty.b3 { background: #6a1414; color: #ffd0c0; box-shadow: 0 0 6px rgba(255,60,40,.5); }
+
+/* ark M1：契約獸列 */
+#mercbar.beastbar { flex-wrap: wrap; gap: 4px; }
+#mercbar .bb { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border: 1px solid #3a4a3a; border-radius: 6px; color: #cfe8d2; white-space: nowrap; }
+#mercbar .bb.on { border-color: #7fd08f; background: rgba(95, 208, 122, .12); }
+#mercbar .bb.down { color: #e08080; border-color: #6a3a3a; }
+#mercbar .bb.pend { border-style: dashed; color: #f0d090; }
+#mercbar .bb .bar.mb { width: 70px; flex: none; }
+#mercbar .bb i { font-style: normal; font-size: 11px; opacity: .8; }
+#mercbar .bb button { padding: 0 6px; font-size: 11px; }

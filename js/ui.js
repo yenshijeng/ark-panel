@@ -54,6 +54,7 @@
     mini = $('mini'); miniCtx = mini.getContext('2d');
     // 方向鍵拿掉了：點地圖移動、點怪物攻擊、點自己等待；鍵盤方向鍵照樣能用
     $('btnWait').onclick = () => { stopWalk(); act(() => E.wait()); };
+    $('btnCapture').onclick = () => { stopWalk(); act(() => E.capture()); };
     const sk = $('skills'); sk.innerHTML = '';
     for (let i = 0; i < D.HOTBAR; i++) {
       const b = document.createElement('button');
@@ -448,6 +449,35 @@
   }
 
   // 回傳本次特效需要的時間（毫秒），讓回合等它播完
+
+  // ark M1：契約獸列（在場、待命、倒下、待決）＋締約鈕
+  function renderBeastBar(S) {
+    if (FP.CONFIG.game !== 'ark') return;
+    const bar = $('mercbar'), inCamp = E.inCamp(), pend = E.pending();
+    const chip = (u, on) => {
+      const m = E.beastMax(u), hp = Math.max(0, Math.min(u.hp, m.hp));
+      const st = on ? '在場' : u.down ? '倒下' : '';
+      let btns = '';
+      if (!on && !u.down) btns += `<button class="ghost bb-swap" data-u="${u.uid}">${inCamp ? '換上' : '換上（1 回合）'}</button>`;
+      if (!on && inCamp) btns += `<button class="ghost bb-rel" data-u="${u.uid}">放生</button>`;
+      return `<span class="bb${on ? ' on' : ''}${u.down ? ' down' : ''}" title="${esc(D.CLASSES[u.cls].name)}・Lv${u.lvl}">${u.ch} ${esc(u.name)} Lv${u.lvl}` +
+        `<span class="bar mb"><span class="fill" style="width:${m.hp ? 100 * hp / m.hp : 0}%"></span><span>${hp}/${m.hp}</span></span>${st ? `<i>${st}</i>` : ''}${btns}</span>`;
+    };
+    const list = E.beasts();
+    let html = list.map((u, i) => chip(u, i === 0)).join('');
+    if (pend) html += `<span class="bb pend">🐾 待決：${pend.ch} ${esc(pend.name)}${inCamp ? `<button class="ghost bb-rel" data-u="${pend.uid}">放生牠</button>` : '（回學院後決定）'}</span>`;
+    bar.classList.remove('hidden'); bar.classList.add('beastbar');
+    bar.innerHTML = html;
+    bar.querySelectorAll('.bb-swap').forEach(b => b.onclick = () => { stopWalk(); act(() => E.swapBeast(+b.dataset.u)); });
+    bar.querySelectorAll('.bb-rel').forEach(b => b.onclick = () => {
+      const u = +b.dataset.u, who = (pend && pend.uid === u) ? pend : list.find(x => x.uid === u);
+      if (!who || !confirm(`確定要和「${who.name}」解除契約嗎？放生後就回不來了。`)) return;
+      E.release(u); render();
+    });
+    const ct = E.captureTarget();
+    $('btnCapture').classList.toggle('hidden', !ct);
+    if (ct) $('btnCapture').textContent = `🤝 締約（${Math.round(E.captureChance(ct) * 100)}%）`;
+  }
   function render() {
     const S = E.state(), lv = S.lv, p = S.p;
     if (curLevel !== lv) buildLevel(lv);
@@ -683,7 +713,7 @@
     $('mpFill').style.width = (100 * p.mp / st.maxmp) + '%';
     $('mpText').textContent = `${p.mp}/${st.maxmp}`;
     $('xpFill').style.width = (p.lvl >= D.MAX_LVL ? 100 : 100 * p.xp / D.xpNeed(p.lvl)) + '%';
-    $('lvl').textContent = `${D.CLASSES[p.cls].name} Lv ${p.lvl}`;
+    $('lvl').textContent = `${p.ch} ${p.name} Lv ${p.lvl}｜契約 ${E.contract().lvl}`;
     setPic($('heroPic'), heroFile(p));
     $('gold').textContent = `💰 ${S.gold}`;
     $('area').textContent = S.lv.area.name;
@@ -701,8 +731,9 @@
     if (p.buffs.aegis) ps.push(`🔰 誓約之盾 ${p.buffs.aegis.t}`);
     if (p.buffs.shrine) ps.push(`⛧ ${D.SHRINE.types.find(t => t.id === p.buffs.shrine.type).name} ${p.buffs.shrine.t}`);
     $('pstat').textContent = ps.join('　');
-    const a0 = S.allies[0], downOne = S.roster.find(r => r.down);
-    if (a0) {
+    const a0 = S.allies[0], downOne = S.roster.find(r => r.down && r.kind !== 'beast');
+    renderBeastBar(S);
+    if (FP.CONFIG.game === 'ark') {} else if (a0) {
       $('mercbar').classList.remove('hidden');
       $('mercbar').innerHTML = `<span class="mb-name">${a0.ch} ${esc(a0.name)} Lv${a0.lvl}</span>` +
         `<span class="bar mb"><span class="fill" style="width:${100 * a0.hp / a0.maxhp}%"></span><span>${a0.hp}/${a0.maxhp}</span></span>` +

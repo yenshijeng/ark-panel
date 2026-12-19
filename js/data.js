@@ -13,7 +13,10 @@
   // event／eventAt：事件點（D.EVENTS）；eventAt 是離入口的距離比例，或 'last'（地城最後一個房間）
   D.AREAS = {
     camp:    { id: 'camp',    name: '灰燼哨站',     type: 'camp',    w: 24, h: 18, mlvl: 0,
-               monsters: [], down: 'wild1', camp: 'ash', wp: true },
+               monsters: [], down: 'mist', camp: 'ash', wp: true },
+    // ark M1：迷霧森林（教學、收服）。暫時接在營地與荒原之間
+    mist:    { id: 'mist',    name: '迷霧森林',     type: 'field',   style: 'wild',  w: 36, h: 28, mlvl: 1,
+               monsters: ['wildFox', 'wildCat', 'wildRabbit', 'wildDog', 'imp'], up: 'camp', next: 'wild1', wp: true },
     wild1:   { id: 'wild1',   name: '荒原',         type: 'field',   style: 'wild',  w: 40, h: 30, mlvl: 1,
                monsters: ['imp', 'skel', 'zombie'], up: 'camp', side: 'crypt1', next: 'swamp', wp: true,
                event: 'note_scout', eventAt: 0.4 },
@@ -88,6 +91,11 @@
   // fast：偶數回合多動一次；slow：奇數回合不動；ranged：會遠程攻擊；still：不會移動
   // innate：天生帶的精英詞綴效果（不顯示成精英）；poison：命中附毒；chill：命中緩速；burst：死亡時爆炸；healer：會治療同伴
   D.MONSTERS = {
+    // ark M1：野生幼體（可收服）
+    wildFox:    { name: '野生狐幼體', ch: '🦊', hp: [10, 13], dmg: [1, 3], xp: 10, wild: 'fox' },
+    wildCat:    { name: '野生貓幼體', ch: '🐈', hp: [9, 12],  dmg: [2, 3], xp: 10, wild: 'cat', fast: true },
+    wildRabbit: { name: '野生兔幼體', ch: '🐇', hp: [8, 11],  dmg: [1, 2], xp: 8,  wild: 'rabbit' },
+    wildDog:    { name: '野生犬幼體', ch: '🐕', hp: [12, 15], dmg: [1, 3], xp: 10, wild: 'dog' },
     imp:    { name: '墮落小鬼', ch: '👺', hp: [6, 9],   dmg: [1, 3], xp: 8,  fast: true, fallen: true },
     skel:   { name: '骷髏兵',   ch: '💀', hp: [10, 14], dmg: [2, 4], xp: 10, undead: true },
     zombie: { name: '腐屍',     ch: '🧟', hp: [16, 22], dmg: [2, 5], xp: 14, slow: true, undead: true },
@@ -781,17 +789,24 @@
   D.HOTBAR = 6;
 
   // ---------- 職業 ----------
+  // ark M1：物種（沿用「職業」結構；職業＝建立契約獸時的模板）。技能樹暫用暗黑的樹，M2 換成物種與分支的樹
   D.CLASSES = {
-    knight: { id: 'knight', name: '斷誓騎士', defName: '埃爾文', defSex: '男', ch: '⚔️', base: { str: 25, dex: 20, vit: 25, ene: 10 },
-      start: ['shortsword', 'leather'], trees: ['sword', 'oath'],
-      desc: '背棄了誓言的騎士。衝進怪群、貼身砍殺，靠厚實的生命與神聖之力撐住戰線。' },
-    mage:   { id: 'mage', name: '灰燼術士', defName: '薇菈', defSex: '女', ch: '🧙', base: { str: 10, dex: 20, vit: 15, ene: 35 },
-      start: ['wand', 'robe'], trees: ['fire', 'frost'],
-      desc: '操縱灰燼與寒霜的術士。拉開距離從遠處清怪，身體脆弱，法力見底就危險。' },
-    hunter: { id: 'hunter', name: '灰羽獵人', defName: '凱恩', defSex: '男', defNames: { 男: '凱恩', 女: '希爾妲' }, ch: '🏹', base: { str: 15, dex: 35, vit: 20, ene: 10 },
-      start: ['shortbow', 'leather'], trees: ['bow', 'feather'], title: '最後的灰羽',
-      desc: '鹿角村的獵戶，燒村那夜不在村裡。拿弓保持距離，用陷阱和標記控場；被貼身時最弱。' }
+    fox:    { id: 'fox',    name: '狐', ch: '🦊', defName: '凜', defSex: '女', beastName: '小狐', base: { str: 12, dex: 22, vit: 14, ene: 32 }, dmg: [2, 4], dmgUp: 0.5,
+      start: [], trees: ['fire'], desc: '法術、遠程。化形後是狐耳與尾巴，進化後會多出幾條尾巴。' },
+    dog:    { id: 'dog',    name: '犬', ch: '🐕', defName: '凜', defSex: '男', beastName: '小犬', base: { str: 22, dex: 18, vit: 28, ene: 12 }, dmg: [2, 5], dmgUp: 0.6,
+      start: [], trees: ['oath'], desc: '近戰、護衛。化形後是犬耳與尾巴。' },
+    cat:    { id: 'cat',    name: '貓', ch: '🐈', defName: '凜', defSex: '女', beastName: '小貓', base: { str: 16, dex: 32, vit: 16, ene: 16 }, dmg: [2, 6], dmgUp: 0.7,
+      start: [], trees: ['frost'], desc: '爆發、閃避。化形後是貓耳與尾巴。' },
+    tiger:  { id: 'tiger',  name: '虎', ch: '🐅', defName: '凜', defSex: '男', beastName: '小虎', base: { str: 30, dex: 16, vit: 24, ene: 10 }, dmg: [3, 6], dmgUp: 0.8,
+      start: [], trees: ['sword'], desc: '近戰、重擊。化形後是虎耳、虎紋與尾巴。' },
+    hawk:   { id: 'hawk',   name: '鷹', ch: '🦅', defName: '凜', defSex: '男', beastName: '小鷹', base: { str: 14, dex: 30, vit: 16, ene: 20 }, dmg: [2, 5], dmgUp: 0.6,
+      start: [], trees: ['frost'], desc: '遠程、機動。化形後是羽翼或羽飾。' },
+    rabbit: { id: 'rabbit', name: '兔', ch: '🐇', defName: '凜', defSex: '女', beastName: '小兔', base: { str: 12, dex: 20, vit: 20, ene: 28 }, dmg: [1, 4], dmgUp: 0.4,
+      start: [], trees: ['oath'], desc: '支援、回復。化形後是兔耳。' }
   };
+  // 收服（ark M1）
+  D.CAPTURE = { hpLine: 0.3, base: 0.40, perPct: 2, max: 0.90, fleeOnFail: 0.25 };
+
   D.TREES = {
     sword: { name: '劍技系', skills: ['bash', 'whirl', 'charge', 'rift', 'blades'] },
     oath:  { name: '誓約系', skills: ['resolve', 'might', 'mend', 'judgement', 'aegis'] },
