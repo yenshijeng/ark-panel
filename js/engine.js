@@ -383,6 +383,8 @@
   }
   function npcAt(lv, x, y) { return lv.npcs ? lv.npcs.find(n => n.x === x && n.y === y && npcShown(n)) || null : null; }
   E.npcAt = (x, y) => npcAt(S.lv, x, y);
+  E.doors = () => (S.lv && S.lv.doors) || [];
+  E.goScene = id => { if (!E.inCamp() || !D.AREAS[id] || D.AREAS[id].type !== 'camp') return false; enterLevel(id); save(); return true; };   // 測試與除錯用：直接換到學院的某個場景
   E.npcs = () => (S.lv.npcs || []).filter(npcShown);
   E.inCamp = () => !!(S.lv && S.lv.area.type === 'camp');
   E.npcLine = n => FP.CONFIG.game === 'ark' ? n.lines[((S.cal ? S.cal.m : 1) - 1) % n.lines.length] : n.lines[Math.min(CG.stage(S.p.corr), n.lines.length - 1)];
@@ -1591,7 +1593,7 @@
     Object.values(S.p.equip || {}).forEach(fixCh);
     recalc();
     // v3 以前：沒有營地地圖。在城鎮裡存的檔 → 放到營地；在野外的 → 留在原地
-    if (d.v < 4) {
+    if (d.v < 4 && FP.CONFIG.game !== 'ark') {   // ark 沒有這段歷史；不加這個條件，在學院任何場景存檔，讀檔都會被送回中庭
       if (S.p.inTown) { S.p.inTown = false; S.portal = { id: S.lv.id, x: S.p.x, y: S.p.y }; enterLevel('camp', 'portal'); }
       for (const id in S.levels) if (D.AREAS[id].type !== 'camp') S.flags['visit_' + id] = true;
     }
@@ -1646,6 +1648,9 @@
     if (al && al.mid && talkAlly && E.inCamp()) { S.talk = { merc: al.mid }; return 'talk'; }
     if (al) { al.x = p.x; al.y = p.y; }   // 跟隊友換位置
     p.x = nx; p.y = ny;
+    // ark M7：學院的門——走上去就換場景，不花時間
+    const door = lv.doors && lv.doors.find(d => d.x === nx && d.y === ny);
+    if (door && D.AREAS[door.to]) { enterLevel(door.to, { x: door.at[0], y: door.at[1] }); log(`🚪 你走進了${S.lv.area.name}。`, 'floor'); save(); return true; }
     autoPickup();
     const t = lv.map[nx + ny * lv.w];
     if (t === T.DOWN) log('這裡有往下的入口（按「樓梯」）。', 'floor');

@@ -191,6 +191,7 @@
     lv.variant = new Uint8Array(w * h);
     for (let i = 0; i < w * h; i++) lv.variant[i] = ash[i] ? 4 : (rng() * 4) | 0;
     lv.npcs = c.npcs.map(n => Object.assign({}, n));
+    lv.doors = (c.doors || []).map(d => Object.assign({}, d));   // ark M7：場景之間的門
     return lv;
   }
 

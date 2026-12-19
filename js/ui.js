@@ -358,6 +358,12 @@
         d.innerHTML = '<b class="wp-lb">⛺ 帳篷</b>'; fx.appendChild(d);
       }
     }
+    // ark M7：門的下面標出通往哪個場景
+    for (const dr of (lv.doors || [])) {
+      const d = document.createElement('div'); d.className = 'tentfx doorfx';
+      d.style.left = (dr.x + 0.5) * CS + 'px'; d.style.top = (dr.y + (dr.y === 0 ? 0.9 : dr.y === lv.h - 1 ? -0.4 : 0.5)) * CS + 'px';
+      d.innerHTML = '<b class="wp-lb">' + esc((D.AREAS[dr.to] && (dr.to === 'camp' ? D.CAMPS.academy.name : D.AREAS[dr.to].name)) || '') + '</b>'; fx.appendChild(d);
+    }
     sprites.clear();
     world.classList.add('noanim');
   }
@@ -392,6 +398,7 @@
       if (t === T.PORTAL) return [base + ' portal' + (E.state().portal ? '' : ' off'), ''];
       if (t === T.WP) return [base + ' wp', ''];
       if (t === T.DOWN) return [base + ' stair', '▼'];
+      if (lv.doors && lv.doors.some(d => d.x + d.y * lv.w === i)) return [base + ' door', art ? '' : '🚪'];
       return [base, ''];
     }
     const st = STYLE[lv.area.style] || (field ? STYLE.wild : STYLE.crypt);

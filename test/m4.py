@@ -20,7 +20,7 @@ with sync_playwright() as p:
     give = "(id,n)=>{const S=FP.E.state();const o=S.p.bag.find(b=>b.kind==='mat'&&b.id===id);if(o)o.n+=n;else S.p.bag.push({uid:9e5+Math.random(),kind:'mat',id,n,name:FP.DATA.MATS[id].name,ch:FP.DATA.MATS[id].ch})}"
     home = "()=>{const E=FP.E,S=E.state();if(S.lv.area.type!=='camp'){S.p.hp=S.st.maxhp;E.useWaypoint('camp')}}"
     r = ev("(()=>{const E=FP.E,S=E.state(),c=E.cal();return {m:c.m,doors:c.doors.map(d=>d.id),wps:S.wps,npcs:E.npcs().map(n=>n.id).length,area:S.lv.area.name}})()")
-    check('開學：第 1 月只開迷霧森林、傳送點只有學院、9 位 NPC', r['m'] == 1 and r['doors'] == ['mist'] and r['wps'] == ['camp'] and r['npcs'] == 9 and r['area'] == '方舟學院')
+    check('開學：第 1 月只開迷霧森林、傳送點只有學院、中庭 2 位 NPC', r['m'] == 1 and r['doors'] == ['mist'] and r['wps'] == ['camp'] and r['npcs'] == 2 and r['area'] == '學院中庭')
     # 踩傳送點 → 探索之門頁
     ev("(()=>{const S=FP.E.state();S.wpOpen=true;})()"); pg.keyboard.press('Space'); pg.wait_for_timeout(300)
     check('學院的傳送點打開探索之門', '探索之門' in pg.inner_text('#townTitle') and '迷霧森林' in pg.inner_text('#townBody'))

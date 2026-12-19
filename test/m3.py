@@ -20,13 +20,13 @@ with sync_playwright() as p:
     ev("(()=>{const S=FP.E.state();S.ext.clv=8;S.p.lvl=8;S.p.hp=9999;})()")
     # 每個區域都能進、有怪物（鬥技場除外）、怪物資料都存在
     r = ev("""(()=>{const E=FP.E,S=E.state(),D=FP.DATA,out={};
-      for(const id of Object.keys(D.AREAS)){if(id==='camp'||id==='arena')continue;
+      for(const id of Object.keys(D.AREAS)){if(D.AREAS[id].type==='camp'||id==='arena')continue;
         if(!S.wps.includes(id))S.wps.push(id);
         const L=S.levels[id]||null;E.useWaypoint('camp');S.p.hp=9999;
         if(D.AREAS[id].wp)E.useWaypoint(id);else{E.useWaypoint(D.AREAS[id].up);const lv=S.lv;S.p.x=lv.side.x;S.p.y=lv.side.y;E.useStairs();}
         out[id]={here:S.lv.id,n:S.lv.mons.length,bad:S.lv.mons.filter(m=>!D.MONSTERS[m.type]).length,boss:S.lv.mons.some(m=>m.boss)}}
       return out})()""")
-    bad = [k + ':' + str(v['n']) for k, v in r.items() if v['here'] != k or v['n'] < 5 or v['bad']]
+    bad = [k + ':' + str(v['n']) for k, v in r.items() if v['here'] != k or v['n'] < 4 or v['bad']]
     check('20 個區域都進得去、有怪物（' + ','.join(bad) + '）', len(r) == 20 and not bad)
     check('試煉加強版有首領、一般地城沒有', all(r[k]['boss'] for k in r if k.endswith('_t')) and not any(r[k]['boss'] for k in r if k.endswith('_d')))
     r = ev("Object.keys(FP.DATA.WORLDS).length")

@@ -45,7 +45,7 @@ with sync_playwright() as p:
     # 給 AI 的狀態
     snap = ev("FP.E.snapshot()")
     b0 = snap['beasts'][0]
-    check('狀態：主角年齡身分、時間地點、契約獸外形性格好感', snap['age'] == 23 and snap['job'] == '夜班護理師' and '第 1 學年 1 月' in snap['when'] and snap['where'] == '方舟學院'
+    check('狀態：主角年齡身分、時間地點、契約獸外形性格好感', snap['age'] == 23 and snap['job'] == '夜班護理師' and '第 1 學年 1 月' in snap['when'] and snap['where'] == '學院中庭'
           and b0['name'] == '麻糬' and '不會說人話' in b0['form'] and b0['temper'] and b0['aff'] and b0['intimate'] is False)
     check('狀態不再帶暗黑的腐化、職業欄位', 'corr' not in snap and 'cls' not in snap and 'allies' not in snap)
     c = ev("FP.Bridge.compose({text:'我摸摸牠'}).text")

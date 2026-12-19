@@ -29,7 +29,7 @@ with sync_playwright() as p:
     check('劇情列顯示', fr.locator('#embedBar:not(.hidden)').count() == 1)
     # 撞溫禾 → 交談
     f = pg.frames[1]
-    f.evaluate("()=>{const S=FP.E.state();S.p.x=8;S.p.y=12;}")
+    f.evaluate("()=>{FP.E.goScene('ac_dine');const S=FP.E.state();S.p.x=6;S.p.y=3;}")
     f.evaluate("()=>{document.dispatchEvent(new KeyboardEvent('keydown',{code:'ArrowLeft',key:'ArrowLeft'}))}"); pg.wait_for_timeout(700)
     check('交談鈕出現', fr.locator('#btnTalkAI:not(.hidden)').count() == 1)
     fr.locator('#btnTalkAI').click(); pg.wait_for_timeout(300)
@@ -38,7 +38,7 @@ with sync_playwright() as p:
     sent = pg.evaluate('window.SENT')
     check('送出一則', len(sent) == 1)
     print('   ', sent[0][:160].replace('\n',' | '))
-    check('含交談與狀態區塊（狀態在前、行動在後、帶名字性別）', '"name":"莉茵","sex":"女"' in sent[0] and sent[0].rstrip().endswith('【交談：溫禾】妳還好嗎？') and sent[0].startswith('[[ARK]]') and '[[ARK]]' in sent[0] and '"where":"方舟學院"' in sent[0])
+    check('含交談與狀態區塊（狀態在前、行動在後、帶名字性別）', '"name":"莉茵","sex":"女"' in sent[0] and sent[0].rstrip().endswith('【交談：溫禾】妳還好嗎？') and sent[0].startswith('[[ARK]]') and '[[ARK]]' in sent[0] and '"where":"食堂"' in sent[0])
     check('第一則帶破殼劇情、底線與好感回報格式', '【劇情】入學當晚，學院的孵化廊' in sent[0] and '獸形時不會說人話' in sent[0] and '〔好感:牠的名字＋〕' in sent[0])
     check('劇情頁讀到 AI 回覆', fr.locator('.st-a').count() >= 1 and '伊蘿絲' in fr.locator('#storyList').inner_text())
     pg.screenshot(path=os.path.join(outd, 'm5_story.png'))

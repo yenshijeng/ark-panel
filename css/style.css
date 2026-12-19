@@ -681,3 +681,8 @@ body.wide #skills .skill .ico .icn { width: 32px; height: 32px; }
 #idForm .id-h { margin-top: 8px; font-weight: bold; opacity: .85; border-bottom: 1px solid #444; }
 #idForm select, #idForm input[type=number] { margin-left: 4px; }
 #idJobTxt { margin-left: 6px; }
+
+/* ark M7：學院場景之間的門 */
+.cell.door { box-shadow: inset 0 0 0 2px rgba(255,214,140,.55); }
+body.tx .cell.door { box-shadow: inset 0 0 0 2px rgba(255,214,140,.55), 0 0 10px rgba(255,200,120,.35); }
+.doorfx .wp-lb { color: #ffe6b0; }
