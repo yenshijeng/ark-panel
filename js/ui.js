@@ -1,6 +1,7 @@
 // fallen-panel M2 — 畫面與操作（職業、技能樹、技能特效、存檔）
 (function () {
   const FP = window.FP, D = FP.DATA, T = D.TILE, E = FP.E;
+  const ARK = FP.CONFIG.game === 'ark';
   const $ = id => document.getElementById(id);
   const P_MS = 130, M_MS = 170;
   let VIEW = 11, HALF = 5, CS = 40, WIDE = false;
@@ -24,7 +25,16 @@
     const st = document.createElement('style'); st.id = 'texCss'; st.textContent = css; document.head.appendChild(st);
     document.body.classList.add('tx');
   }
+  // ark：契約獸的圖。幼體 _0、成長體 _1、化形以後是人形（男 m／女 f）
+  function beastFile(sp, evo, sex) { return evo >= 2 ? `beast_${sp}_${sex === '男' ? 'm' : 'f'}_h` : `beast_${sp}_${evo >= 1 ? 1 : 0}`; }
   function sprFile(kind, o) {
+    if (ARK && kind === 'mon') {
+      const md = (FP.DATA.MONSTERS || {})[o.type] || {};
+      const w = o.wild || md.wild, sp = o.sp || md.sp;
+      if (w) return beastFile(w, 0);
+      if ((o.rival || md.rival || /^rb_/.test(o.type || '')) && (sp || /^rb_/.test(o.type || ''))) return beastFile(sp || o.type.slice(3), 1);
+      if (o.type === 'servant' || o.type === 'bountyHunter') return '';
+    }
     if (kind === 'mon') return FP.IMG.mon[o.type] || 'mon/mon_' + o.type;
     if (kind === 'ally') return o.mid ? FP.IMG.merc[o.mid] : o.type ? (FP.IMG.mon[o.type] || 'mon/mon_' + o.type) : '';
     if (kind === 'npc') return FP.IMG.npc[o.id] || '';
@@ -744,9 +754,15 @@
       $('mercbar').classList.remove('hidden');
       $('mercbar').innerHTML = `<span class="mb-name down">${downOne.ch} ${esc(downOne.name)} 倒下了（回城找卡爾德復活）</span>`;
     } else $('mercbar').classList.add('hidden');
-    const ci = E.CG.stage(p.corr);
-    $('corr').textContent = `${D.CORRUPTION.icons[ci]} ${D.CORRUPTION.stages[ci]}`;
-    $('corr').className = 'corr c' + ci + (E.CG.near(p.corr) ? ' near' : '');
+    if (ARK && p.kind === 'beast') {
+      const rs = E.rageStage(p);
+      $('corr').textContent = `💗 ${E.affName(p)}${rs ? '　😾 ' + E.rageName(p) : ''}`;
+      $('corr').className = 'corr' + (rs >= 2 ? ' c4' : rs ? ' c2' : '');
+    } else {
+      const ci = E.CG.stage(p.corr);
+      $('corr').textContent = `${D.CORRUPTION.icons[ci]} ${D.CORRUPTION.stages[ci]}`;
+      $('corr').className = 'corr c' + ci + (E.CG.near(p.corr) ? ' near' : '');
+    }
     { const bt = $('bountyTag'), on = !!S.flags.ch2_start, bs = E.bountyStage(); bt.classList.toggle('hidden', !on); if (on) { bt.textContent = '🎯 ' + bs.name; bt.className = 'bounty b' + D.BOUNTY.stages.indexOf(bs); bt.title = `懸賞 ${E.bounty()}／100`; } }
     $('seed').textContent = `種子 ${S.seed}` + (store ? `｜存檔：${store.mode === 'idb' ? 'IndexedDB' : store.mode === 'local' ? '本機' : '僅記憶體'}` : '');
     const tg = S.target && S.target.hp > 0 && S.lv.mons.includes(S.target) ? S.target : null;
@@ -763,7 +779,7 @@
       const cd = p.cd[id];
       b.className = 'skill' + (p.mp < sk.mp ? ' nomp' : '') + (S.mode === 'target' && S.pending === id ? ' armed' : '') +
         (p.aura === id ? ' on' : '') + (cd ? ' cooling' : '');
-      b.innerHTML = `<span class="ico">${FP.ico('sk_' + id, sk.ch)}</span><span class="nm">${sk.name}</span>` +
+      b.innerHTML = `<span class="ico">${FP.ico('sk_' + (D.SKILLS[id].as || id), sk.ch)}</span><span class="nm">${sk.name}</span>` +
         `<span class="mp">${sk.type === 'aura' ? (p.aura === id ? '開' : '光環') : sk.mp}</span><span class="key">${i + 1}</span>` +
         (cd ? `<span class="cd">${cd}</span>` : '');
     }
@@ -802,7 +818,7 @@
       const c = D.CLASSES[id], tr = c.trees.map(t => D.TREES[t].name).join('、');
       const b = document.createElement('button');
       b.className = 'classcard';
-      const ccp = FP.img(`hero_${id}_${c.defSex === '女' ? 'f' : 'm'}_0`);
+      const ccp = FP.img(ARK ? beastFile(id, 0) : `hero_${id}_${c.defSex === '女' ? 'f' : 'm'}_0`);
       b.innerHTML = `<div class="cc-ico${ccp ? ' cc-pic' : ''}">${ccp ? `<img src="${ccp}" alt="" onerror="this.parentNode.classList.remove('cc-pic');this.parentNode.textContent='${c.ch}'">` : c.ch}</div><div class="cc-name">${c.name}</div><div class="cc-desc">${esc(c.desc)}</div>` +
         (FP.CONFIG.game === 'ark' ? `<div class="cc-tree">天賦：${D.TREES['sp_' + id].skills.map(k => D.SKILLS[k].name).join('、')}</div>` : `<div class="cc-stat">力量 ${c.base.str}　敏捷 ${c.base.dex}　體魄 ${c.base.vit}　靈力 ${c.base.ene}</div><div class="cc-tree">技能：${tr}</div>`);
       b.onclick = () => {
@@ -867,7 +883,7 @@
       (p.attrPts > 0 ? `<button data-attr="${k}">＋</button>` : '') + '</div>';
     const ci = E.CG.stage(p.corr), cf = D.CORRUPTION.effects[ci];
     $('stats').innerHTML =
-      `<div class="st-head"><b>${D.CLASSES[p.cls].name}</b> Lv ${p.lvl}　經驗 ${p.lvl >= D.MAX_LVL ? '（已滿級）' : p.xp + '/' + D.xpNeed(p.lvl)}</div>` +
+      `<div class="st-head"><b>${ARK ? esc(p.name) + '（' + D.CLASSES[p.cls].name + '・' + D.EVO.stages[p.evo || 0] + '）' : D.CLASSES[p.cls].name}</b> Lv ${p.lvl}　經驗 ${p.lvl >= D.MAX_LVL ? '（已滿級）' : p.xp + '/' + D.xpNeed(p.lvl)}</div>` +
       (p.attrPts > 0 ? `<div class="pts">可分配屬性點：<b>${p.attrPts}</b></div>` : '') +
       D.ATTRS.map(a => attr(a.key, a.name, a.hint)).join('') +
       `<div class="st-line">生命 ${st.maxhp}　法力 ${st.maxmp}　傷害 ${Math.round(st.dmin * st.mult)}–${Math.round(st.dmax * st.mult)}` +
@@ -875,10 +891,13 @@
       `<br>命中值 ${st.arTotal}　防禦 ${st.defTotal}　法術加成 ${Math.round((st.spell - 1) * 100)}%` + (st.ls ? `　生命竊取 ${st.ls}%` : '') +
       `<br>抗性：火 ${st.resF}%　冰 ${st.resC}%　雷 ${st.resL}%　毒 ${st.resP}%` +
       (st.crit ? `　致命一擊 ${st.crit}%` : '') + (st.mfPct ? `　魔法尋獲 +${st.mfPct}%` : '') + '</div>' +
+      (ARK ? `<div class="st-line">訓練師：${esc(p.pname)}（${p.sex}・${p.age || 20} 歲・${esc(p.job || '')}）　契約等級 ${E.contract().lvl}</div>` :
       `<div class="st-corr corr c${ci}">${D.CORRUPTION.icons[ci]} 腐化：<b>${D.CORRUPTION.stages[ci]}</b>` +
-      (ci ? `　傷害 +${cf.dmg}%` + (cf.ls ? `、生命竊取 +${cf.ls}%` : '') + (cf.pot ? `、藥水 −${cf.pot}%` : '') + (cf.oath ? `、誓約系 −${cf.oath}%` : '') + (cf.fallenPeace ? '、低階墮落者不主動攻擊' : '') : '') + '</div>' +
+      (ci ? `　傷害 +${cf.dmg}%` + (cf.ls ? `、生命竊取 +${cf.ls}%` : '') + (cf.pot ? `、藥水 −${cf.pot}%` : '') + (cf.oath ? `、誓約系 −${cf.oath}%` : '') + (cf.fallenPeace ? '、低階墮落者不主動攻擊' : '') : '') + '</div>') +
       (S.flags.ch2_start ? `<div class="st-line">🎯 沉沙商都的懸賞：<b>${E.bounty()}</b>／100（${E.bountyStage().name}）` + (E.bountyStage().shop > 1 ? `　七泉驛價格 ×${E.bountyStage().shop}` : '') + '</div>' : '') +
-      `<div class="hint">洗點、淨化請用回城卷軸到城鎮。</div>`;
+      (ARK ? '<div class="hint">契約獸的進化、核心與契約符在「🐾 契約獸」。</div>' : `<div class="hint">洗點、淨化請用回城卷軸到城鎮。</div>`);
+    document.querySelector('#bagModal h3').classList.toggle('hidden', ARK); $('equip').classList.toggle('hidden', ARK);
+    document.querySelector('#bagModal .sheet-head b').textContent = ARK ? '契約獸與背包' : '角色與背包';
     $('stats').querySelectorAll('[data-attr]').forEach(b => b.onclick = () => { E.allocAttr(b.dataset.attr); renderBag(); render(); });
     const eq = $('equip'); eq.innerHTML = '';
     for (const slot of D.SLOTS) {
@@ -972,7 +991,7 @@
     p.hotbar.forEach((id, i) => {
       const b = document.createElement('button');
       b.className = 'hbslot' + (pickSlotFor ? ' picking' : '');
-      b.innerHTML = `<span class="key">${i + 1}</span>${id ? FP.ico('sk_' + id, D.SKILLS[id].ch) + '<small>' + D.SKILLS[id].name + '</small>' : '<small>空</small>'}`;
+      b.innerHTML = `<span class="key">${i + 1}</span>${id ? FP.ico('sk_' + (D.SKILLS[id].as || id), D.SKILLS[id].ch) + '<small>' + D.SKILLS[id].name + '</small>' : '<small>空</small>'}`;
       b.onclick = () => {
         if (pickSlotFor) { E.setHotbar(i, pickSlotFor); pickSlotFor = null; }
         else if (id) { E.setHotbar(i, null); }
@@ -997,7 +1016,7 @@
         card.className = 'scard' + (L ? ' learned' : '') + (why && !L ? ' locked' : '');
         const req = sk.req.length ? `前置：${sk.req.map(r => D.SKILLS[r].name).join('、')}` : '';
         card.innerHTML =
-          `<div class="sc-top"><span class="sc-ico">${FP.ico('sk_' + id, sk.ch)}</span><span class="sc-name">${sk.name}</span>` +
+          `<div class="sc-top"><span class="sc-ico">${FP.ico('sk_' + (D.SKILLS[id].as || id), sk.ch)}</span><span class="sc-name">${sk.name}</span>` +
           `<span class="sc-lv">${L}/${D.SKILL_MAX}${E.slx(id) > L ? ` <em>(+${E.slx(id) - L})</em>` : ''}</span></div>` +
           `<div class="sc-meta">${D.TYPE_NAME[sk.type]}　需求 ${E.skillNeed ? E.skillNeed(id) : (sk.corr ? '腐化「' + D.CORRUPTION.stages[sk.corr] + '」' : 'Lv' + D.TIER_LVL[sk.tier - 1])}${sk.mp ? '　法力 ' + sk.mp : ''}${sk.hp ? '　生命 ' + sk.hp : ''}${req ? '　' + req : ''}</div>` +
           `<div class="sc-desc">${L ? '目前：' + esc(sk.desc(E.slx(id))) : esc(sk.desc(1))}</div>` +
@@ -1169,6 +1188,7 @@
   let storySig = '';
   // ---------- 圖片 ----------
   function heroFile(p) {
+    if (ARK && p.kind === 'beast') return beastFile(p.cls, p.evo || 0, p.bsex);
     const st = E.CG.stage(p.corr), k = st <= 1 ? 0 : st <= 3 ? 1 : 2;
     return `hero_${p.cls}_${p.sex === '女' ? 'f' : 'm'}_${k}`;
   }
@@ -1186,6 +1206,7 @@
   }
   function whoFile(t) {
     const m = String(t).match(/^【([^】]{1,12})】/); if (!m) return '';
+    if (ARK) { const u = E.beasts().find(b => m[1] === b.name); if (u) return heroFile(u); }
     for (const k in FP.IMG.who) if (m[1].indexOf(k) >= 0) return FP.IMG.who[k];
     return '';
   }
