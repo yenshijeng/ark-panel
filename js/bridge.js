@@ -27,6 +27,7 @@
       case 'bounty': return `【劇情】主角在沉沙商都的懸賞從「${b.from}」變成「${b.to}」。城裡的人會照新的懸賞對待主角。`;
       case 'kira': return `【劇情】以女王的血封印第二封印時，綺菈自己做了決定：${b.see} 請照這個結果演出，讓這是她自己的選擇，主角不能替她決定。`;
       case 'chend': return `【章末】第 ${b.ch} 章結束。`;
+      case 'evolve': return `【劇情】主角的契約獸${b.name}（${b.sp}）進化成了「${b.stage}」${b.br ? '，主系是' + b.br : ''}。` + (b.human ? '這是牠第一次化形：光散去後，牠以人形（保留物種的耳、尾或羽等特徵，成年外表）站在主角面前，第一次能用人話和主角說話。請演出這一刻，讓牠自己開口，不替主角回應。' : '請演出進化當下牠外形與氣息的變化。');
       case 'capture': return `【劇情】主角在${b.area}和一隻野生的${b.sp}幼體締約了，牠叫${b.name}。牠還是幼體，只會叫、會蹭人，不會說話。`;
       case 'south': return `【劇情】第 1 章結束後，主角跟著商隊南下，抵達沉沙商都城外的商隊驛站「七泉驛」，第 2 章開始。這一幕要寫出：${b.see}。結尾停在主角剛抵達驛站、可以開始行動的地方。`;
       case 'arrive': return '【劇情】主角剛走進灰燼哨站，伊蘿絲修女迎上來，拉著主角到篝火邊替手臂的傷口包紮。請演出這一場：照主角的名字、性別、職業與外貌寫出主角的樣子；伊蘿絲邊包紮邊說話，篝火旁的人也注意到了新來的人。結尾停在伊蘿絲問主角一個問題（例如這七天去了哪裡），讓主角回應，不替主角回答。';
@@ -43,6 +44,7 @@
       case 'bounty': return '懸賞：' + b.to;
       case 'kira': return b.fate === 'alive' ? '綺菈留在了金頂宮' : '綺菈封住了封印';
       case 'chend': return '章末';
+      case 'evolve': return b.name + '進化：' + b.stage;
       case 'capture': return '締約：' + b.name;
       case 'south': return '南下沉沙商都';
       case 'arrive': return '伊蘿絲替你包紮';

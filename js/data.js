@@ -937,6 +937,126 @@
       v: L => ({ hp: up(60, 25, L), lo: up(6, 3, L), hi: up(12, 4, L), turns: 20 }),
       desc: L => `召喚一隻墮落爪牙（生命 ${up(60, 25, L)}、傷害 ${rng(6, 12, 3, L)}）為你作戰 20 回合。冷卻 25 回合` }
   };
+  // ======================================================================
+  // ark M2：物種技能、五系分支、進化、核心、狂化、契約符、好感
+  // 新技能多半用 as: '既有技能' 借用施放方式，只換名字、圖示、元素與數值
+  // ======================================================================
+  D.BRANCHES = {
+    undead: { name: '亡靈系', ch: '💀', tree: 'br_undead', elem: 'dark' },
+    dragon: { name: '龍系',   ch: '🐉', tree: 'br_dragon', elem: 'fire' },
+    water:  { name: '水妖系', ch: '🌊', tree: 'br_water',  elem: 'cold' },
+    bug:    { name: '蟲系',   ch: '🪲', tree: 'br_bug',    elem: 'poison' },
+    mech:   { name: '機甲系', ch: '⚙️', tree: 'br_mech',   elem: 'light' }
+  };
+  D.BRANCH_IDS = Object.keys(D.BRANCHES);
+  Object.assign(D.TREES, {
+    sp_fox:    { name: '狐・天賦', species: true, skills: ['fox_fire', 'fox_step'] },
+    sp_dog:    { name: '犬・天賦', species: true, skills: ['dog_bite', 'dog_bark'] },
+    sp_cat:    { name: '貓・天賦', species: true, skills: ['cat_claw', 'cat_roll'] },
+    sp_tiger:  { name: '虎・天賦', species: true, skills: ['tiger_pounce', 'roar'] },
+    sp_hawk:   { name: '鷹・天賦', species: true, skills: ['hawk_dive', 'hawkeye'] },
+    sp_rabbit: { name: '兔・天賦', species: true, skills: ['rab_heal', 'rab_hop'] },
+    br_undead: { name: '亡靈系', branch: 'undead', skills: ['ud_bite', 'ud_fog', 'ud_soul', 'ud_blast', 'ud_army'] },
+    br_dragon: { name: '龍系',   branch: 'dragon', skills: ['dr_breath', 'dr_scale', 'dr_awe', 'dr_rage', 'dr_fall'] },
+    br_water:  { name: '水妖系', branch: 'water',  skills: ['wa_shot', 'wa_spring', 'wa_wave', 'surge', 'wa_vortex'] },
+    br_bug:    { name: '蟲系',   branch: 'bug',    skills: ['bg_acid', 'bg_shell', 'bg_parasite', 'bg_swarm', 'bg_queen'] },
+    br_mech:   { name: '機甲系', branch: 'mech',   skills: ['mc_claw', 'mc_field', 'mc_missile', 'turret', 'mc_over'] }
+  });
+  for (const k in D.CLASSES) D.CLASSES[k].trees = ['sp_' + k];
+  // 物種技能：lvl＝學習需要的等級（Lv1／Lv4）；分支技能：tier 1–2 成長體、3 化形體、4 完全體、5 究極體
+  Object.assign(D.SKILLS, {
+    fox_fire:     { as: 'fireball', name: '狐火', ch: '🦊', lvl: 1, req: [], mp: 3, elem: 'fire' },
+    fox_step:     { as: 'blink', name: '幻步', ch: '💨', lvl: 4, req: [], mp: 6 },
+    dog_bite:     { as: 'bash', name: '撲咬', ch: '🐕', lvl: 1, req: [], mp: 2 },
+    dog_bark:     { as: 'aegis', name: '守護吠', ch: '📢', lvl: 4, req: [], mp: 6, cd: 10,
+      v: L => ({ turns: 4 + L, red: 10 + L * 5 }), desc: L => `對著敵人大吠，${4 + L} 回合內受到的傷害 −${10 + L * 5}%。冷卻 10 回合` },
+    cat_claw:     { as: 'blades', name: '連爪', ch: '🐾', lvl: 1, req: [], mp: 4,
+      v: L => ({ hits: 2 + Math.floor(L / 3), mult: up(0.6, 0.08, L) }), desc: L => `對相鄰敵人連抓 ${2 + Math.floor(L / 3)} 下，每下 ${pct(up(0.6, 0.08, L))} 傷害` },
+    cat_roll:     { as: 'roll', name: '翻滾', ch: '🤸', lvl: 4, req: [], mp: 2 },
+    tiger_pounce: { as: 'charge', name: '猛撲', ch: '🐅', lvl: 1, req: [], mp: 4 },
+    roar:         { name: '震吼', ch: '🦁', lvl: 4, req: [], type: 'self', mp: 6, cd: 6, elem: 'phys',
+      v: L => ({ lo: up(2, 2, L), hi: up(5, 3, L), stun: 1 + Math.floor(L / 3) }),
+      desc: L => `朝四周咆哮：周圍 8 格的敵人受到 ${rng(2, 5, 2, L)} 傷害並暈眩 ${1 + Math.floor(L / 3)} 回合。冷卻 6 回合` },
+    hawk_dive:    { as: 'charge', name: '俯衝', ch: '🦅', lvl: 1, req: [], mp: 4 },
+    rab_heal:     { as: 'mend', name: '治癒', ch: '🐇', lvl: 1, req: [], mp: 5, cd: 5 },
+    rab_hop:      { as: 'blink', name: '跳躍', ch: '🌙', lvl: 4, req: [], mp: 5 },
+    // 亡靈系
+    ud_bite:     { as: 'bash', name: '屍毒撕咬', ch: '🧟', tier: 1, req: [], mp: 4, rot: 3 },
+    ud_fog:      { as: 'rot', name: '腐霧', ch: '🌫️', tier: 2, req: ['ud_bite'], mp: 6 },
+    ud_soul:     { as: 'icebolt', name: '噬魂', ch: '👻', tier: 3, req: ['ud_fog'], mp: 8, elem: 'dark',
+      v: L => ({ lo: up(6, 4, L), hi: up(12, 6, L) }), desc: L => `射出一縷黑魂，造成 ${rng(6, 12, 4, L)} 暗屬性傷害` },
+    ud_blast:    { as: 'corpseblast', name: '屍爆', ch: '🦴', tier: 4, req: ['ud_soul'], mp: 10 },
+    ud_army:     { as: 'fiend', name: '亡者大軍', ch: '☠️', tier: 5, req: ['ud_blast'], mp: 20 },
+    // 龍系
+    dr_breath:   { as: 'fireball', name: '龍息', ch: '🔥', tier: 1, req: [], mp: 4 },
+    dr_scale:    { as: 'frostarmor', name: '龍鱗', ch: '🛡️', tier: 2, req: [], mp: 7 },
+    dr_awe:      { as: 'roar', name: '龍威', ch: '🐲', tier: 3, req: ['dr_breath'], mp: 10, cd: 8,
+      v: L => ({ lo: up(6, 4, L), hi: up(12, 5, L), stun: 2 }), desc: L => `龍的威壓：周圍 8 格敵人受到 ${rng(6, 12, 4, L)} 傷害並暈眩 2 回合。冷卻 8 回合` },
+    dr_rage:     { as: 'avatar', name: '狂暴', ch: '😤', tier: 4, req: ['dr_scale'], mp: 12, cd: 25 },
+    dr_fall:     { as: 'meteor', name: '隕龍擊', ch: '☄️', tier: 5, req: ['dr_awe', 'dr_rage'], mp: 18 },
+    // 水妖系
+    wa_shot:     { as: 'icebolt', name: '水彈', ch: '💧', tier: 1, req: [], mp: 3 },
+    wa_spring:   { as: 'mend', name: '治癒之泉', ch: '⛲', tier: 2, req: [], mp: 8, cd: 6 },
+    wa_wave:     { as: 'nova', name: '凍結波', ch: '💠', tier: 3, req: ['wa_shot'], mp: 9 },
+    surge:       { name: '潮湧', ch: '🌊', tier: 4, req: ['wa_wave'], type: 'self', mp: 10, cd: 5, elem: 'cold',
+      v: L => ({ lo: up(8, 4, L), hi: up(14, 6, L), push: 2 }),
+      desc: L => `浪頭朝上下左右四個方向湧出：沿線各 3 格的敵人受到 ${rng(8, 14, 4, L)} 傷害並被推開 2 格。冷卻 5 回合` },
+    wa_vortex:   { as: 'glacier', name: '漩渦', ch: '🌀', tier: 5, req: ['surge', 'wa_spring'], mp: 20 },
+    // 蟲系
+    bg_acid:     { as: 'icebolt', name: '酸液', ch: '🧪', tier: 1, req: [], mp: 3, elem: 'poison',
+      v: L => ({ lo: up(3, 2, L), hi: up(7, 3, L) }), desc: L => `噴出酸液，造成 ${rng(3, 7, 2, L)} 毒素傷害` },
+    bg_shell:    { as: 'frostarmor', name: '甲殼', ch: '🐚', tier: 2, req: [], mp: 6 },
+    bg_parasite: { as: 'rot', name: '寄生', ch: '🪱', tier: 3, req: ['bg_acid'], mp: 7 },
+    bg_swarm:    { as: 'crow', name: '蟲群', ch: '🦟', tier: 4, req: ['bg_parasite'], mp: 12 },
+    bg_queen:    { as: 'fiend', name: '蟲后之怒', ch: '👑', tier: 5, req: ['bg_swarm', 'bg_shell'], mp: 20 },
+    // 機甲系
+    mc_claw:     { as: 'bash', name: '電擊爪', ch: '⚡', tier: 1, req: [], mp: 3, stun: 1 },
+    mc_field:    { as: 'aegis', name: '力場護盾', ch: '🔰', tier: 2, req: [], mp: 8 },
+    mc_missile:  { as: 'fireball', name: '飛彈', ch: '🚀', tier: 3, req: ['mc_claw'], mp: 8, elem: 'light' },
+    turret:      { name: '自動砲台', ch: '🗼', tier: 4, req: ['mc_missile'], type: 'self', mp: 14, cd: 20,
+      v: L => ({ hp: up(40, 15, L), lo: up(4, 2, L), hi: up(8, 3, L), turns: 15, range: 5 }),
+      desc: L => `在旁邊架一座砲台（生命 ${up(40, 15, L)}），15 回合內自動射擊 5 格內的敵人，傷害 ${rng(4, 8, 2, L)}。冷卻 20 回合` },
+    mc_over:     { as: 'whirl', name: '超載', ch: '💥', tier: 5, req: ['turret', 'mc_field'], mp: 16 }
+  });
+  // 別名技能：沒寫的欄位沿用原技能（施放方式、射程、數值），但不吃墮落系的生命／腐化代價
+  for (const id in D.SKILLS) {
+    const sk = D.SKILLS[id];
+    if (!sk.as) continue;
+    const b = D.SKILLS[sk.as];
+    for (const k of ['type', 'range', 'elem', 'v', 'desc', 'mp', 'cd']) if (sk[k] === undefined && b[k] !== undefined) sk[k] = b[k];
+    if (sk.hp === undefined) sk.hp = 0;
+    sk.corrUse = 0; sk.corr = 0; sk.bow = false; sk.mark = false;
+  }
+  // 屍毒撕咬／電擊爪的附加效果寫進說明
+  D.SKILLS.ud_bite.desc = L => `咬住相鄰敵人（${pct(up(1.8, 0.2, L))} 傷害），讓傷口腐爛 3 回合（期間受到傷害 +20%）`;
+  D.SKILLS.mc_claw.desc = L => `通電的爪擊相鄰敵人（${pct(up(1.8, 0.2, L))} 傷害）並麻痺 1 回合`;
+
+  // 進化：5 階，第 3 階化形
+  D.EVO = {
+    stages: ['幼體', '成長體', '化形體', '完全體', '究極體'],
+    // need[i]＝進化到第 i 階的條件；cores＝任意核心總數，main＝主系核心數，aff＝好感
+    need: [null, { lvl: 6, cores: 5 }, { lvl: 12, main: 15, aff: 50 }, { lvl: 20, main: 30 }, { lvl: 28, main: 50 }],
+    attr: [0, 4, 10, 18, 28],          // 每項屬性的加成
+    tierStage: [0, 1, 1, 2, 3, 4],     // 分支技能 tier → 需要的階段
+    subMax: 2,                         // 副系只能學到第 2 層
+    humanForm: 2                       // 第 2 階（化形體）起有人形
+  };
+  // 狂化：吃到不是主系／副系的核心會累積；選主系前不累積
+  D.RAGE = { thresholds: [0, 20, 40, 60], max: 100, floorRatio: 0, stages: ['平穩', '躁動', '失控邊緣', '失控'],
+    off: 4, disobey: [0, 0.10, 0.25, 0.40], month: -5, soothe: 30, sootheGold: 60 };
+  // 好感：0–100
+  D.AFF = { thresholds: [0, 20, 50, 80], stages: ['陌生', '熟悉', '信任', '親密'], feed: 1, boss: 3, idle: -3, start: 10, honmei: 20 };
+  // 核心：怪物掉落；等級決定餵食經驗（等級 × 10）
+  D.CORE = { lv: [2, 5, 9, 14, 20], tierName: ['一', '二', '三', '四', '五'], drop: 0.30, bossN: 3, xpPer: 10 };
+  D.BRANCH_IDS.forEach(b => D.CORE.lv.forEach((lv, i) => {
+    D.MATS['core_' + b + '_' + (i + 1)] = { name: `${D.BRANCHES[b].name.replace('系', '')}核心・${D.CORE.tierName[i]}階`, ch: D.BRANCHES[b].ch,
+      price: 10 * (i + 1), core: b, clv: lv, desc: `${D.BRANCHES[b].name}的核心（核心等級 ${lv}）。餵給契約獸：經驗 +${lv * D.CORE.xpPer}，累積${D.BRANCHES[b].name}。` };
+  }));
+  // 契約符：每隻一張，壓低狂化累積
+  D.CHARMS = [null, { name: '契約符・初', red: 20 }, { name: '契約符・中', red: 35 }, { name: '契約符・上', red: 50 }];
+  [1, 2, 3].forEach(t => { D.MATS['charm' + t] = { name: D.CHARMS[t].name, ch: '📜', price: 80 * t, charm: t,
+    desc: `繫在契約獸身上，狂化累積 −${D.CHARMS[t].red}%。每隻只能繫一張，換下來的會回到背包。` }; });
+
   // 墮落系解鎖
   D.FALLEN_TREE = { shardPrice: 10, unlockFlags: ['c3_devour', 'c2_gift', 'ch1_warden', 'fallen_tree'] };
   for (const t in D.TREES) D.TREES[t].skills.forEach(id => { D.SKILLS[id].id = id; D.SKILLS[id].tree = t; });

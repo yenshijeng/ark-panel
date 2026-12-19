@@ -12,6 +12,7 @@
   const R = () => S.rng;
 
   function log(text, cls) {
+    if (S._alias) for (const [a, b] of S._alias) text = text.split(a).join(b);   // ark：別名技能的訊息換成新名字
     S.log.push({ text, cls: cls || '' });
     if (S.log.length > 80) S.log.shift();
     S.logSeq = (S.logSeq || 0) + 1;
@@ -22,6 +23,7 @@
   // sl：學了幾級（配點用）；slx：實際等級＝學的等級＋裝備的「某系技能 +N」（沒學就是 0）
   const sl = id => S.p.skills[id] || 0;
   const slx = id => { const b = sl(id); return b ? b + (S.st ? (S.st['tree_' + D.SKILLS[id].tree] || 0) : 0) : 0; };
+  const SID = sk => sk.as || sk.id;   // ark：技能別名（新技能借用既有技能的施放方式）
   E.sl = sl; E.slx = slx;
   const corrStage = () => CG.stage(S.p.corr);
   const corrFx = () => D.CORRUPTION.effects[corrStage()];
@@ -149,7 +151,7 @@
       fallenPct: 0, undeadPct: 0, thorns: 0, dmgRed: 0, crit: 0, dodge: 0, resF: 0, resC: 0, resL: 0, resP: 0, resAll: 0,
       mfPct: 0, goldPct: 0, hpRegen: 0, mpRegen: 0, lifeKill: 0, manaKill: 0, sight: 0, potPct: 0,
       tree_sword: 0, tree_oath: 0, tree_fire: 0, tree_frost: 0, tree_bow: 0, tree_feather: 0 };
-    for (const a of D.ATTRS) st[a.key] = c.base[a.key] + (p.alloc[a.key] || 0);
+    for (const a of D.ATTRS) st[a.key] = c.base[a.key] + (p.alloc[a.key] || 0) + (p.kind === 'beast' && D.EVO ? D.EVO.attr[p.evo || 0] : 0);
     for (const slot of D.SLOTS) {
       const it = p.equip[slot]; if (!it || it.unid) continue;
       if (it.dmg) { st.dmin = it.dmg[0]; st.dmax = it.dmg[1]; }
@@ -617,6 +619,7 @@
     gainXp(m.xp);
     for (const a of S.allies) mercGainXp(a, Math.round(m.xp * 0.7));
     dropLoot(m.x, m.y, m.mlvl, m.boss, m);
+    if (FP.CONFIG.game === 'ark') { dropCore(m); S.p.usedM = true; if (m.boss && S.p.kind === 'beast') addAff(S.p, D.AFF.boss); }
     if (m.elite) dropLoot(m.x, m.y, m.mlvl, false, m, 3);
     const md = D.MONSTERS[m.type];
     if (md.deathLog) md.deathLog.forEach(t => log(t, 'boss'));
@@ -1455,6 +1458,7 @@
     Object.assign(S.p, { uid: uid++, kind: 'beast', faction: 'player', ctrl: 'player', playable: true, name: (who && who.beast) || c.beastName || c.name, ch: c.ch, bsex: (who && who.bsex) || c.defSex, honmei: true });
     S.ext = { clv: 1, cx: 0, pend: null };
     S.p.corr = CG.blank();
+    ensureBeast(S.p);
     S.p.bag.push(mat('scroll_id', 2));
     S.p.bag.push(mat('scroll_tp', 2));
     S.p.stash = []; S.p.shop = []; S.p.status = {};
@@ -1547,6 +1551,7 @@
     if (!S.p.uid) Object.assign(S.p, { uid: uid++, kind: 'player', faction: 'player', ctrl: 'player', playable: true,
       name: D.CLASSES[S.p.cls].name, ch: D.CLASSES[S.p.cls].ch });
     if (!S.p.stash) S.p.stash = [];
+    if (FP.CONFIG.game === 'ark') { ensureBeast(S.p); for (const u of S.roster || []) if (u.kind === 'beast') ensureBeast(u); if (S.ext && S.ext.pend) ensureBeast(S.ext.pend); }
     if (!S.p.status) S.p.status = {};
     if (!S.p.shop) S.p.shop = [];
     if (!S.p.rk) S.p.rk = { on: true, anon: false };
@@ -1601,7 +1606,7 @@
       log(D.WARDEN.lines.kneel.replace('{name}', m.name), 'floor');
       endTurn(); return true;
     }
-    if (m) { if (S.st.bow) return E.shoot(m); attackMon(m, 1); endTurn(); return true; }
+    if (m) { if (disobey()) return true; if (S.st.bow) return E.shoot(m); attackMon(m, 1); endTurn(); return true; }
     if (E.interactAt(nx, ny)) return 'talk';
     if (!passable(lv, nx, ny)) return false;
     if (p.status.stuck) {   // 陷在流沙裡／被撞得站不穩：這回合只能掙扎
@@ -1892,7 +1897,7 @@
   }
   E.skillRange = function (id) {
     const sk = D.SKILLS[id];
-    if (id === 'blink') return sk.v(slx(id)).range;
+    if (SID(sk) === 'blink') return sk.v(slx(id)).range;
     if (sk.bow || sk.mark) return E.bowRange() || 5;
     return sk.range || 1;
   };
@@ -1923,7 +1928,7 @@
 
   function castSelf(sk, L) {
     const p = S.p, lv = S.lv, v = sk.v ? sk.v(L) : {};
-    if (sk.id === 'whirl') {
+    if (SID(sk) === 'whirl') {
       const targets = DIR8.map(([dx, dy]) => monAt(lv, p.x + dx, p.y + dy)).filter(Boolean);
       if (!targets.length) { log('周圍沒有敵人。'); return true; }
       pay(sk);
@@ -1931,38 +1936,38 @@
       fx({ k: 'area', cells: DIR8.map(([dx, dy]) => [p.x + dx, p.y + dy]), c: 'phys' });
       log(`🌀 旋斬命中 ${targets.length} 個敵人！`, 'skill');
       for (const m of targets) attackMon(m, v.mult, { noLunge: true, quiet: true });
-    } else if (sk.id === 'mend') {
+    } else if (SID(sk) === 'mend') {
       pay(sk);
       const before = p.hp; p.hp = Math.min(S.st.maxhp, p.hp + Math.round(S.st.maxhp * v.pct / 100 * oathMult()));
       delete p.status.slow; delete p.status.burn;
       fx({ k: 'area', cells: [[p.x, p.y]], c: 'heal' });
       fx({ k: 'float', x: p.x, y: p.y, t: '+' + (p.hp - before), c: 'heal' });
       log(`✨ 聖光落下，恢復 ${p.hp - before} 點生命。`, 'heal');
-    } else if (sk.id === 'aegis') {
+    } else if (SID(sk) === 'aegis') {
       pay(sk);
       p.buffs.aegis = { t: v.turns + 1, red: Math.round(v.red * oathMult()) };
       fx({ k: 'area', cells: [[p.x, p.y]], c: 'holy' });
       log(`🔰 誓約之盾展開（${v.turns} 回合，減傷 ${p.buffs.aegis.red}%）。`, 'skill');
-    } else if (sk.id === 'frostarmor') {
+    } else if (SID(sk) === 'frostarmor') {
       pay(sk);
       p.buffs.frost = { t: v.turns + 1, def: v.def };
       recalc();
       fx({ k: 'area', cells: [[p.x, p.y]], c: 'cold' });
       log(`🧊 霜甲覆蓋全身（防禦 +${v.def}，${v.turns} 回合）。`, 'skill');
-    } else if (sk.id === 'nova') {
+    } else if (SID(sk) === 'nova') {
       pay(sk);
       const cells = DIR8.map(([dx, dy]) => [p.x + dx, p.y + dy]);
       fx({ k: 'area', cells, c: 'cold', ring: true });
       let hit = 0;
       for (const [x, y] of cells) { const m = monAt(lv, x, y); if (m) { hit++; spellHit(m, v.lo, v.hi, 'cold', { freeze: v.freeze }); } }
       log(`💠 冰環爆開${hit ? '，凍住 ' + hit + ' 個敵人' : ''}。`, 'skill');
-    } else if (sk.id === 'avatar') {
+    } else if (SID(sk) === 'avatar') {
       pay(sk);
       p.buffs.avatar = { t: v.turns + 1, dmg: v.dmg, ls: v.ls };
       recalc();
       fx({ k: 'area', cells: [[p.x, p.y]], c: 'dark' }); fx({ k: 'shake' });
       log(`😈 你放任黑暗吞沒自己。（${v.turns} 回合內傷害 +${v.dmg}%、生命竊取 +${v.ls}%）`, 'corrupt');
-    } else if (sk.id === 'fiend') {
+    } else if (SID(sk) === 'fiend') {
       const spot = DIR8.map(([dx, dy]) => [p.x + dx, p.y + dy]).find(([x, y]) => passable(lv, x, y) && !unitAt(x, y) && !monAt(lv, x, y));
       if (!spot) { log('旁邊沒有空位可以召喚。', 'warn'); return true; }
       pay(sk);
@@ -1973,7 +1978,7 @@
       S.allies.push(a);
       fx({ k: 'area', cells: [spot], c: 'dark' });
       log(`👾 地面裂開，一隻深淵爪牙爬了出來（${v.turns} 回合）。`, 'corrupt');
-    } else if (sk.id === 'crow') {
+    } else if (SID(sk) === 'crow') {
       const spot = DIR8.map(([dx, dy]) => [p.x + dx, p.y + dy]).find(([x, y]) => passable(lv, x, y) && !unitAt(x, y) && !monAt(lv, x, y));
       if (!spot) { log('旁邊沒有空位。', 'warn'); return true; }
       pay(sk);
@@ -1984,7 +1989,47 @@
       S.allies.push(a);
       fx({ k: 'area', cells: [spot], c: 'phys' });
       log(`🐦 一隻灰鴉落在你肩上（${v.turns} 回合）。周圍亮了一點。`, 'skill');
-    } else if (sk.id === 'glacier') {
+    } else if (SID(sk) === 'roar') {
+      const cells = DIR8.map(([dx, dy]) => [p.x + dx, p.y + dy]);
+      const targets = cells.map(([x, y]) => monAt(lv, x, y)).filter(m => m && m.faction !== 'neutral');
+      if (!targets.length) { log('周圍沒有敵人。'); return true; }
+      pay(sk);
+      fx({ k: 'area', cells, c: 'phys', ring: true }); fx({ k: 'shake' });
+      for (const m of targets) if (!spellHit(m, v.lo, v.hi, 'phys')) m.status.stun = Math.max(m.status.stun || 0, v.stun);
+      log(`${sk.ch} ${sk.name}！${targets.length} 個敵人被震住了。`, 'skill');
+    } else if (SID(sk) === 'surge') {
+      pay(sk);
+      const cells = []; let hit = 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        for (let i = 1; i <= 3; i++) {
+          const x = p.x + dx * i, y = p.y + dy * i;
+          if (!passable(lv, x, y)) break;
+          cells.push([x, y]);
+          const m = monAt(lv, x, y);
+          if (!m || m.faction === 'neutral') continue;
+          hit++;
+          if (spellHit(m, v.lo, v.hi, sk.elem || 'cold', { delay: i * 60 })) continue;
+          for (let k = 0; k < v.push; k++) {   // 推開：沿著浪的方向
+            const nx = m.x + dx, ny = m.y + dy;
+            if (!passable(lv, nx, ny) || monAt(lv, nx, ny) || unitAt(nx, ny)) break;
+            m.x = nx; m.y = ny;
+          }
+        }
+      }
+      fx({ k: 'area', cells, c: 'cold' });
+      log(`${sk.ch} ${sk.name}${hit ? '捲走了 ' + hit + ' 個敵人' : '沖過空地'}。`, 'skill');
+    } else if (SID(sk) === 'turret') {
+      const spot = DIR8.map(([dx, dy]) => [p.x + dx, p.y + dy]).find(([x, y]) => passable(lv, x, y) && !unitAt(x, y) && !monAt(lv, x, y));
+      if (!spot) { log('旁邊沒有空位可以架砲台。', 'warn'); return true; }
+      pay(sk);
+      S.allies.filter(a => a.turret).forEach(a => { S.allies = S.allies.filter(x => x !== a); fx({ k: 'die', uid: a.uid }); });
+      const a = { uid: uid++, kind: 'summon', turret: true, faction: 'player', ctrl: 'ai', name: '自動砲台', ch: '🗼', lvl: p.lvl,
+        hp: v.hp, maxhp: v.hp, dmin: v.lo, dmax: v.hi, def: 10 + p.lvl * 3, res: 30, range: v.range, mode: 'stay',
+        status: {}, buffs: {}, cd: {}, skills: {}, temp: v.turns, x: spot[0], y: spot[1] };
+      S.allies.push(a);
+      fx({ k: 'area', cells: [spot], c: 'light' });
+      log(`🗼 砲台展開，開始搜尋目標（${v.turns} 回合）。`, 'skill');
+    } else if (SID(sk) === 'glacier') {
       pay(sk);
       const cells = [];
       for (let y = p.y - v.r; y <= p.y + v.r; y++) for (let x = p.x - v.r; x <= p.x + v.r; x++) {
@@ -2024,11 +2069,11 @@
     const why = !visible(x, y) ? '看不到那裡。' :
       cheb(p.x, p.y, x, y) > range ? `超出射程（${range} 格）。` :
       lv.map[x + y * lv.w] === T.WALL ? '那裡是牆。' :
-      sk.id === 'blink' && unitAt(x, y) ? '那裡不是空地。' :
-      sk.id === 'corpseblast' && !(lv.corpses || []).some(c => c.x === x && c.y === y) ? '那裡沒有屍體。' :
-      sk.id === 'trap' && (!passable(lv, x, y) || unitAt(x, y) || monAt(lv, x, y) || (lv.traps || []).some(t => t.x === x && t.y === y)) ? '那裡放不了陷阱。' :
-      sk.id === 'mark' && !monAt(lv, x, y) ? '要點一個敵人。' :
-      sk.id === 'rain' && !los(lv, p.x, p.y, x, y) ? '射不到那裡。' : '';
+      SID(sk) === 'blink' && unitAt(x, y) ? '那裡不是空地。' :
+      SID(sk) === 'corpseblast' && !(lv.corpses || []).some(c => c.x === x && c.y === y) ? '那裡沒有屍體。' :
+      SID(sk) === 'trap' && (!passable(lv, x, y) || unitAt(x, y) || monAt(lv, x, y) || (lv.traps || []).some(t => t.x === x && t.y === y)) ? '那裡放不了陷阱。' :
+      SID(sk) === 'mark' && !monAt(lv, x, y) ? '要點一個敵人。' :
+      SID(sk) === 'rain' && !los(lv, p.x, p.y, x, y) ? '射不到那裡。' : '';
     if (why && !quiet) log(why, 'warn');
     return !why;
   }
@@ -2041,10 +2086,10 @@
     if (sk.type === 'dir') {
       const dx = x - p.x, dy = y - p.y, adx = Math.abs(dx), ady = Math.abs(dy);
       if (!dx && !dy) return true;
-      if (sk.id === 'charge' && !(dx === 0 || dy === 0 || adx === ady)) { log('突進只能朝直線或斜線方向。', 'warn'); return true; }
-      if ((sk.id === 'bash' || sk.id === 'blades') && Math.max(adx, ady) !== 1) { log(`${sk.name}只能打相鄰的敵人。`, 'warn'); return true; }
-      if (sk.id === 'roll' && !(dx === 0 || dy === 0 || adx === ady)) { log('翻滾只能朝直線或斜線方向。', 'warn'); return true; }
-      if (sk.id === 'rift' && !(dx === 0 || dy === 0 || adx === ady)) { log('裂地斬只能朝直線或斜線方向。', 'warn'); return true; }
+      if (SID(sk) === 'charge' && !(dx === 0 || dy === 0 || adx === ady)) { log('突進只能朝直線或斜線方向。', 'warn'); return true; }
+      if ((SID(sk) === 'bash' || SID(sk) === 'blades') && Math.max(adx, ady) !== 1) { log(`${sk.name}只能打相鄰的敵人。`, 'warn'); return true; }
+      if (SID(sk) === 'roll' && !(dx === 0 || dy === 0 || adx === ady)) { log('翻滾只能朝直線或斜線方向。', 'warn'); return true; }
+      if (SID(sk) === 'rift' && !(dx === 0 || dy === 0 || adx === ady)) { log('裂地斬只能朝直線或斜線方向。', 'warn'); return true; }
       E.cancelTarget();
       return castDirSkill(sk, L, sgn(dx), sgn(dy));
     }
@@ -2055,28 +2100,28 @@
       if (!tr || !tr.path.length) { log('那個方向被擋住了。', 'warn'); return true; }
       E.cancelTarget(); pay(sk);
       const dur = tr.path.length * 45;
-      fx({ k: 'proj', x0: p.x, y0: p.y, x1: tr.end[0], y1: tr.end[1], ch: sk.id === 'icebolt' ? '❄️' : sk.id === 'rot' ? '🦠' : '🔥', ms: dur });
-      if (sk.id === 'blaze') {
+      fx({ k: 'proj', x0: p.x, y0: p.y, x1: tr.end[0], y1: tr.end[1], ch: SID(sk) === 'icebolt' ? '❄️' : SID(sk) === 'rot' ? '🦠' : '🔥', ms: dur });
+      if (SID(sk) === 'blaze') {
         const cells = [];
         for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (passable(lv, tr.end[0] + dx, tr.end[1] + dy)) cells.push([tr.end[0] + dx, tr.end[1] + dy]);
         fx({ k: 'area', cells, c: 'fire', delay: dur });
         let hit = 0;
         for (const [cx, cy] of cells) { const m = monAt(lv, cx, cy); if (m) { hit++; spellHit(m, v.lo, v.hi, 'fire', { delay: dur }); } }
         log(`💥 爆炎${hit ? '炸中 ' + hit + ' 個敵人' : '炸了個空'}。`, 'skill');
-      } else if (sk.id === 'rot' && tr.mon) {
+      } else if (SID(sk) === 'rot' && tr.mon) {
         fx({ k: 'area', cells: [tr.end], c: 'dark', delay: dur });
         const m = tr.mon;
         if (!spellHit(m, v.lo, v.hi, 'dark', { quiet: false, delay: dur })) { m.status.rot = v.turns + 1; }
       } else if (tr.mon) {
         fx({ k: 'area', cells: [tr.end], c: sk.elem, delay: dur });
-        spellHit(tr.mon, v.lo, v.hi, sk.elem, { slow: sk.id === 'icebolt' ? 2 : 0, quiet: false, delay: dur });
+        spellHit(tr.mon, v.lo, v.hi, sk.elem, { slow: SID(sk) === 'icebolt' ? 2 : 0, quiet: false, delay: dur });
       } else log(`${sk.name}沒有打中任何東西。`, 'miss');
       endTurn(); return true;
     }
     if (sk.type === 'tile') {
       if (!validTile(sk, x, y)) return true;
       E.cancelTarget(); pay(sk);
-      if (sk.id === 'firewall') {
+      if (SID(sk) === 'firewall') {
         let dx = sgn(x - p.x), dy = sgn(y - p.y);
         if (!dx && !dy) dx = 1;
         const px = dx && dy ? dx : -dy, py = dx && dy ? -dy : dx;   // 垂直方向
@@ -2088,11 +2133,11 @@
           lv.ground.push({ x: gx, y: gy, kind: 'fire', t: v.turns, lo: Math.round(v.lo * mult), hi: Math.round(v.hi * mult) });
         }
         log('🧱 灰燼之牆燃起。', 'skill');
-      } else if (sk.id === 'meteor') {
+      } else if (SID(sk) === 'meteor') {
         const mult = S.st.spell * (1 + S.st.firePct / 100);
         lv.pend.push({ x, y, land: S.turn + 2, lo: Math.round(v.lo * mult), hi: Math.round(v.hi * mult) });
         log('☄️ 天空裂開一道火光……隕火將在下一回合落下。', 'skill');
-      } else if (sk.id === 'corpseblast') {
+      } else if (SID(sk) === 'corpseblast') {
         const c = lv.corpses.find(c => c.x === x && c.y === y);
         lv.corpses = lv.corpses.filter(o => o !== c);
         const cells = [];
@@ -2102,23 +2147,23 @@
         let hit = 0;
         for (const [cx, cy] of cells) { const m = monAt(lv, cx, cy); if (m && m.faction !== 'neutral') { hit++; spellHit(m, Math.round(n * 0.8), n, 'dark', { flat: true, delay: 60 }); } }
         log(`🦴 屍體炸開${hit ? '，波及 ' + hit + ' 個敵人' : ''}。`, 'corrupt');
-      } else if (sk.id === 'trap') {
+      } else if (SID(sk) === 'trap') {
         lv.traps = lv.traps || [];
         lv.traps.push({ x, y, lo: v.lo, hi: v.hi, root: v.root });
         while (lv.traps.length > v.max) lv.traps.shift();
         fx({ k: 'area', cells: [[x, y]], c: 'phys' });
         log('🪤 你埋下一個捕獸夾。', 'skill');
-      } else if (sk.id === 'mark') {
+      } else if (SID(sk) === 'mark') {
         const m = monAt(lv, x, y);
         arrow(x, y, { ch: '🔖' });
         m.status.mark = { t: v.turns + 1, pct: v.pct, mana: v.mana }; m.awake = true; S.target = m;
         log(`🔖 ${m.name}被標上了獵殺標記（受到的傷害 +${v.pct}%）。`, 'skill');
-      } else if (sk.id === 'rain') {
+      } else if (SID(sk) === 'rain') {
         lv.rain = lv.rain || [];
         lv.rain.push({ x, y, t: v.turns, mult: v.mult });
         arrow(x, y, { ch: '🌧️' });
         log('🌧️ 你朝天空連射，箭雨即將落下。', 'skill');
-      } else if (sk.id === 'blink') {
+      } else if (SID(sk) === 'blink') {
         fx({ k: 'trail', cells: [[p.x, p.y]], c: 'cold' });
         p.x = x; p.y = y;
         fx({ k: 'blink' });
@@ -2135,7 +2180,7 @@
   function castBow(sk, v, x, y) {
     const p = S.p, lv = S.lv, R0 = E.bowRange();
     if (x === p.x && y === p.y) return true;
-    if (sk.id === 'multishot') {
+    if (SID(sk) === 'multishot') {
       const a0 = Math.atan2(y - p.y, x - p.x), hits = new Set();
       E.cancelTarget(); pay(sk);
       let hit = 0;
@@ -2149,7 +2194,7 @@
       log(`🪶 多重箭${hit ? '射中 ' + hit + ' 個敵人' : '沒有射中'}。`, 'skill');
       endTurn(); return true;
     }
-    if (sk.id === 'pierce') {
+    if (SID(sk) === 'pierce') {
       const ddx = x - p.x, ddy = y - p.y, k = v.len / Math.max(Math.abs(ddx), Math.abs(ddy));
       const cells = [];
       for (const [cx, cy] of line(p.x, p.y, p.x + Math.round(ddx * k), p.y + Math.round(ddy * k))) { if (!passable(lv, cx, cy) && !monAt(lv, cx, cy)) break; cells.push([cx, cy]); if (cells.length >= v.len) break; }
@@ -2164,11 +2209,11 @@
     const tr = trace(x, y, R0);
     if (!tr || !tr.path.length) { log('那個方向被擋住了。', 'warn'); return true; }
     E.cancelTarget(); pay(sk);
-    const d = arrow(tr.end[0], tr.end[1], sk.id === 'ember' ? { ch: '🔥' } : null);
-    if (sk.id === 'aimed') {
+    const d = arrow(tr.end[0], tr.end[1], SID(sk) === 'ember' ? { ch: '🔥' } : null);
+    if (SID(sk) === 'aimed') {
       if (tr.mon) attackMon(tr.mon, v.mult * closeMult(tr.mon), { noLunge: true, arBonus: v.ar, delay: d, verb: '🎯 瞄準射擊命中', big: true });
       else log('箭沒有射中任何東西。', 'miss');
-    } else if (sk.id === 'ember') {
+    } else if (SID(sk) === 'ember') {
       if (tr.mon) attackMon(tr.mon, v.mult * closeMult(tr.mon), { noLunge: true, delay: d, quiet: true });
       const cells = [];
       for (let yy = -1; yy <= 1; yy++) for (let xx = -1; xx <= 1; xx++) if (passable(lv, tr.end[0] + xx, tr.end[1] + yy) || monAt(lv, tr.end[0] + xx, tr.end[1] + yy)) cells.push([tr.end[0] + xx, tr.end[1] + yy]);
@@ -2182,7 +2227,7 @@
 
   function castDirSkill(sk, L, dx, dy) {
     const p = S.p, lv = S.lv, v = sk.v(L);
-    if (sk.id === 'roll') {
+    if (SID(sk) === 'roll') {
       const trail = []; let steps = 0;
       while (steps < v.steps) {
         const nx = p.x + dx, ny = p.y + dy;
@@ -2195,13 +2240,14 @@
       log(`🤸 你翻滾了 ${steps} 格。`, 'skill');
       autoPickup(); endTurn(); return true;
     }
-    if (sk.id === 'bash') {
+    if (SID(sk) === 'bash') {
       const m = monAt(lv, p.x + dx, p.y + dy);
       if (!m) { log('那個方向沒有敵人。'); return true; }
       pay(sk);
       fx({ k: 'area', cells: [[m.x, m.y]], c: 'phys', delay: 80 });
-      attackMon(m, v.mult, { arBonus: v.ar, verb: '💥 重擊命中', big: true });
-    } else if (sk.id === 'charge') {
+      attackMon(m, v.mult, { arBonus: v.ar, verb: sk.as ? `${sk.ch} ${sk.name}命中` : '💥 重擊命中', big: true, stun: sk.stun || 0 });
+      if (sk.rot && m.hp > 0 && S.lv.mons.includes(m)) m.status.rot = Math.max(m.status.rot || 0, sk.rot + 1);
+    } else if (SID(sk) === 'charge') {
       let steps = 0, hit = null; const trail = [];
       while (steps < v.steps) {
         const nx = p.x + dx, ny = p.y + dy, m = monAt(lv, nx, ny);
@@ -2215,7 +2261,7 @@
       log(`⚡ 你突進了 ${steps} 格！`, 'skill');
       if (hit) attackMon(hit, v.mult, { stun: 1, verb: '⚡ 突進撞上', delay: 100, big: true });
       autoPickup();
-    } else if (sk.id === 'rift') {
+    } else if (SID(sk) === 'rift') {
       const cells = [];
       for (let i = 1; i <= v.len; i++) { const x = p.x + dx * i, y = p.y + dy * i; if (!passable(lv, x, y)) break; cells.push([x, y]); }
       if (!cells.length) { log('前方是牆。'); return true; }
@@ -2225,7 +2271,7 @@
       let hit = 0;
       cells.forEach((c, i) => { const m = monAt(lv, c[0], c[1]); if (m) { hit++; attackMon(m, v.mult, { noLunge: true, arBonus: 30, quiet: true, delay: i * 50 }); } });
       log(`🗡️ 裂地斬${hit ? '貫穿 ' + hit + ' 個敵人' : '劈開了地面'}。`, 'skill');
-    } else if (sk.id === 'blades') {
+    } else if (SID(sk) === 'blades') {
       const m = monAt(lv, p.x + dx, p.y + dy);
       if (!m) { log('那個方向沒有敵人。'); return true; }
       pay(sk);
@@ -2257,6 +2303,9 @@
       if (!E.fallenUnlocked()) return '墮落系尚未解鎖';
       if (sl(id) >= D.SKILL_MAX) return '已達最高等級';
       if (CG.stage(p.corr) < sk.corr) return `需要腐化「${D.CORRUPTION.stages[sk.corr]}」`;
+    } else if (p.kind === 'beast' && D.EVO) {
+      const why = beastLearnWhy(p, sk);
+      if (why) return why;
     } else {
       if (!D.CLASSES[p.cls].trees.includes(sk.tree)) return '不是你的職業技能';
       if (sl(id) >= D.SKILL_MAX) return '已達最高等級';
@@ -2636,6 +2685,7 @@
     for (const u of bench()) { const m = E.beastMax(u); u.hp = Math.min(u.hp, m.hp); u.mp = Math.min(u.mp, m.mp); }
   }
   function pendLock() {
+    if (rageLock()) return true;
     if (!S.ext || !S.ext.pend || S.lv.area.type !== 'camp') return false;
     log(`🐾 ${S.ext.pend.name}還在等你決定。契約位只有 3 個：先放生一隻（可以是牠），才能出門。`, 'warn');
     return true;
@@ -2648,6 +2698,7 @@
     const u = { uid: uid++, cls: sp, kind: 'beast', faction: 'player', ctrl: 'ai', playable: true, name: nm, ch: c.ch,
       bsex: (o && o.bsex) || c.defSex, born: (o && o.born) || null, lvl: 1, xp: 0, hp: 1e6, mp: 1e6, alloc: { str: 0, dex: 0, vit: 0, ene: 0 }, attrPts: 0, skillPts: 1,
       skills: {}, hotbar: new Array(D.HOTBAR).fill(null), cd: {}, aura: null, buffs: {}, status: {}, respecs: 0, equip: {}, corr: CG.blank(), down: false };
+    ensureBeast(u);
     const m = E.beastMax(u); u.hp = m.hp; u.mp = m.mp;
     return u;
   }
@@ -2691,6 +2742,242 @@
     if (X.pend && E.beasts().length < FP.CONFIG.party.rosterMax) { S.roster.push(X.pend); log(`${X.pend.name}正式成了你的契約獸。`, 'lvl'); X.pend = null; }
     save(); return true;
   };
+
+  // ======================================================================
+  // ark M2：技能樹、進化、核心餵食、狂化、契約符、好感
+  // 每隻獸身上：evo 階段、main/sub 主副系、bc{系:吃過的核心數}、cores 總數、rage 狂化{v,peak}、aff 好感、charm 契約符階
+  // ======================================================================
+  const RG = FP.Gauge(D.RAGE || { thresholds: [0], max: 1, stages: [''] });
+  function ensureBeast(u) {
+    if (!u || u.kind !== 'beast') return u;
+    if (u.evo == null) u.evo = 0;
+    if (u.main === undefined) u.main = null;
+    if (u.sub === undefined) u.sub = null;
+    u.bc = u.bc || {}; if (u.cores == null) u.cores = 0;
+    u.rage = u.rage || RG.blank();
+    if (u.aff == null) u.aff = u.honmei ? D.AFF.honmei : D.AFF.start;
+    if (u.charm == null) u.charm = 0;
+    return u;
+  }
+  // 契約獸能學哪些樹
+  function beastTrees(u) {
+    const t = ['sp_' + u.cls];
+    if (u.main) t.push(D.BRANCHES[u.main].tree);
+    if (u.sub) t.push(D.BRANCHES[u.sub].tree);
+    return t;
+  }
+  E.skillTrees = () => S.p.kind === 'beast' && D.EVO ? beastTrees(S.p) : D.CLASSES[S.p.cls].trees.concat(['fallen']);
+  function beastLearnWhy(u, sk) {
+    const tr = D.TREES[sk.tree];
+    if (!beastTrees(u).includes(sk.tree)) return tr && tr.branch ? (u.main ? '不是牠的主系或副系' : '還沒選主系（成長體進化時選）') : '不是牠的天賦';
+    if ((u.skills[sk.id] || 0) >= D.SKILL_MAX) return '已達最高等級';
+    if (tr.species) { const need = sk.lvl || 1; if (u.lvl < need) return `需要等級 ${need}`; return ''; }
+    const st = D.EVO.tierStage[sk.tier];
+    if (tr.branch === u.sub && sk.tier > D.EVO.subMax) return `副系只能學到第 ${D.EVO.subMax} 層`;
+    if ((u.evo || 0) < st) return `需要進化到「${D.EVO.stages[st]}」`;
+    return '';
+  }
+  E.skillNeed = function (id) {   // 技能卡上的需求文字
+    const sk = D.SKILLS[id], tr = D.TREES[sk.tree];
+    if (tr && tr.species) return 'Lv' + (sk.lvl || 1);
+    if (tr && tr.branch) return D.EVO.stages[D.EVO.tierStage[sk.tier]];
+    return sk.corr ? '腐化「' + D.CORRUPTION.stages[sk.corr] + '」' : 'Lv' + D.TIER_LVL[sk.tier - 1];
+  };
+
+  // ---- 別名技能的訊息、狂化不聽話 ----
+  function withAlias(sk, fn) {
+    if (!sk || !sk.as) return fn();
+    const b = D.SKILLS[sk.as];
+    S._alias = [[b.name, sk.name]];
+    try { return fn(); } finally { S._alias = null; }
+  }
+  E.rageStage = u => ensureBeast(u || S.p).rage ? RG.stage((u || S.p).rage) : 0;
+  E.rageName = u => RG.name(ensureBeast(u || S.p).rage);
+  function disobey() {
+    const p = S.p;
+    if (p.kind !== 'beast' || !D.RAGE || E.inCamp()) return false;
+    const ch = D.RAGE.disobey[RG.stage(ensureBeast(p).rage)] || 0;
+    if (!ch || R()() >= ch) return false;
+    E.cancelTarget();
+    log(`😾 ${p.name}不理你的指令，煩躁地甩頭低吼。（狂化：${RG.name(p.rage)}）`, 'warn');
+    endTurn(); return true;
+  }
+  E._disobey = disobey;
+  for (const k of ['skill', 'castAt', 'castDir']) {
+    const f = E[k];
+    E[k] = function (a0, a1) {
+      const id = k === 'skill' ? a0 : S.pending, sk = D.SKILLS[id];
+      if (!S.dead && sk && slx(id)) {
+        const acting = k === 'skill' ? sk.type === 'self' && !S.p.cd[id] && S.p.mp >= sk.mp && !(S.mode === 'target' && S.pending === id) : true;
+        if (acting && disobey()) return true;
+      }
+      return withAlias(sk, () => f(a0, a1));
+    };
+  }
+
+  // ---- 核心：掉落與餵食 ----
+  E.coreList = () => S.p.bag.filter(b => b.kind === 'mat' && D.MATS[b.id] && D.MATS[b.id].core);
+  function coreTier(mlvl) { let t = 1; D.CORE.lv.forEach((lv, i) => { if (mlvl >= lv) t = i + 1; }); return t; }
+  function coreBranch(m) {
+    const md = D.MONSTERS[m.type] || {};
+    if (md.core) return md.core;
+    let h = 0; for (const ch of String(m.type)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return D.BRANCH_IDS[h % D.BRANCH_IDS.length];
+  }
+  function dropCore(m) {
+    if (!D.CORE || m.wild || m.summoned || m.faction !== 'enemy') return;
+    const n = m.boss ? D.CORE.bossN : (R()() < D.CORE.drop * (m.elite ? 2 : 1) ? 1 : 0);
+    for (let i = 0; i < n; i++) placeItem(m.x, m.y, { kind: 'mat', item: mat('core_' + coreBranch(m) + '_' + coreTier(m.mlvl + (m.boss ? 2 : 0))) });
+  }
+  E._dropCore = dropCore;
+  // 只長在場那隻的經驗（不算契約等級）；一樣被契約等級卡住
+  function beastXp(n) {
+    const X = S.ext, p = S.p;
+    if (p.lvl >= D.MAX_LVL) return;
+    p.xp += n;
+    while (p.lvl < X.clv && p.xp >= D.xpNeed(p.lvl)) {
+      p.xp -= D.xpNeed(p.lvl); p.lvl++; p.attrPts += 5; p.skillPts += 1; recalc();
+      p.hp = Math.min(S.st.maxhp, p.hp + Math.floor(S.st.maxhp * 0.5)); p.mp = S.st.maxmp;
+      log(`⬆ ${p.name}升到了 ${p.lvl} 級！獲得 5 屬性點、1 技能點。`, 'lvl');
+    }
+    if (p.lvl >= X.clv) p.xp = Math.min(p.xp, D.xpNeed(p.lvl) - 1);
+  }
+  E.rageGain = function (u, br) {   // 吃這顆核心會加多少狂化（給介面預告）
+    u = ensureBeast(u || S.p);
+    if (!u.main || br === u.main || br === u.sub) return 0;
+    return Math.round(D.RAGE.off * (1 - (u.charm ? D.CHARMS[u.charm].red : 0) / 100) * 10) / 10;
+  };
+  E.feed = function (matId) {
+    const p = ensureBeast(S.p), md = D.MATS[matId];
+    if (S.dead || !md || !md.core) return false;
+    if (!E.matCount(matId)) { log('背包裡沒有這顆核心。', 'warn'); return false; }
+    E.takeMat ? E.takeMat(matId, 1) : takeMat(matId);
+    const br = md.core, xp = md.clv * D.CORE.xpPer, rg = E.rageGain(p, br);
+    p.bc[br] = (p.bc[br] || 0) + 1; p.cores++;
+    beastXp(xp);
+    addAff(p, D.AFF.feed);
+    let t = `🍖 ${p.name}吃下了${md.name}（經驗 +${xp}、${D.BRANCHES[br].name} ${p.bc[br]}）。`;
+    if (rg) { const r = RG.add(p.rage, rg); t += ` 牠的眼神有點不對勁（狂化 +${rg}）。`; if (r.to > r.from) log(`⚠ ${p.name}的狂化升到「${D.RAGE.stages[r.to]}」。`, 'warn'); }
+    log(t, 'loot');
+    const ev = E.evoCheck(p); if (ev.ok) log(`✨ ${p.name}可以進化成「${D.EVO.stages[p.evo + 1]}」了（回學院宿舍進化）。`, 'lvl');
+    if (E.inCamp()) { save(); return true; }
+    endTurn(); return true;
+  };
+  function takeMat(id) {
+    const i = S.p.bag.findIndex(b => b.kind === 'mat' && b.id === id);
+    if (i < 0) return false;
+    if (--S.p.bag[i].n <= 0) S.p.bag.splice(i, 1);
+    return true;
+  }
+
+  // ---- 進化 ----
+  E.evoCheck = function (u) {
+    u = ensureBeast(u || S.p);
+    const nx = (u.evo || 0) + 1, nd = D.EVO.need[nx];
+    if (!nd) return { ok: false, max: true, why: '已經是最終階段' };
+    const miss = [];
+    if (u.lvl < nd.lvl) miss.push(`等級 ${u.lvl}/${nd.lvl}`);
+    if (nd.cores && u.cores < nd.cores) miss.push(`核心 ${u.cores}/${nd.cores}`);
+    if (nd.main && (!u.main || (u.bc[u.main] || 0) < nd.main)) miss.push(`主系核心 ${u.main ? u.bc[u.main] || 0 : 0}/${nd.main}`);
+    if (nd.aff && u.aff < nd.aff) miss.push(`好感 ${u.aff}/${nd.aff}（${D.AFF.stages[2]}）`);
+    if (RG.stage(u.rage) >= 3) miss.push('狂化失控中');
+    return { ok: !miss.length, to: nx, name: D.EVO.stages[nx], miss, pickMain: nx === 1, pickSub: nx === 2 && !u.sub };
+  };
+  // 可選的主系：吃過的系；副系：主系以外、吃過 5 顆以上的系
+  E.mainChoices = u => { u = ensureBeast(u || S.p); return D.BRANCH_IDS.filter(b => (u.bc[b] || 0) > 0); };
+  E.subChoices = u => { u = ensureBeast(u || S.p); return D.BRANCH_IDS.filter(b => b !== u.main && (u.bc[b] || 0) >= 5); };
+  E.evolve = function (pick) {
+    const p = ensureBeast(S.p), ev = E.evoCheck(p);
+    if (!E.inCamp()) { log('進化要回學院（宿舍）再做。', 'warn'); return false; }
+    if (!ev.ok) { log(`還不能進化：${ev.miss.join('、')}。`, 'warn'); return false; }
+    if (ev.pickMain) {
+      if (!pick || !E.mainChoices(p).includes(pick)) { log('要先選一個主系（吃過那一系的核心才能選）。', 'warn'); return false; }
+      p.main = pick;
+    } else if (ev.pickSub && pick) {
+      if (!E.subChoices(p).includes(pick)) { log('副系要選主系以外、吃過 5 顆以上核心的系。', 'warn'); return false; }
+      p.sub = pick;
+    }
+    p.evo = ev.to; p.skillPts += 1;
+    const oh = S.st.maxhp; recalc(); p.hp = S.st.maxhp; p.mp = S.st.maxmp;
+    fx({ k: 'area', cells: [[p.x, p.y]], c: 'holy' });
+    log(`🌟 ${p.name}進化成了「${ev.name}」！${ev.pickMain ? `主系：${D.BRANCHES[p.main].name}。` : ''}${ev.pickSub && p.sub ? `副系：${D.BRANCHES[p.sub].name}。` : ''}屬性提升、多 1 技能點。`, 'lvl');
+    if (ev.to === D.EVO.humanForm) log(`光散去之後，站在你面前的是一個人形——${D.CLASSES[p.cls].desc.replace(/^.*?化形後是/, '帶著').replace(/。$/, '')}。`, 'lvl');
+    beat({ k: 'evolve', name: p.name, sp: D.CLASSES[p.cls].name, stage: ev.name, br: p.main ? D.BRANCHES[p.main].name : '', human: ev.to === D.EVO.humanForm });
+    save(); return true;
+  };
+  E.humanForm = u => (ensureBeast(u || S.p).evo || 0) >= D.EVO.humanForm;
+
+  // ---- 好感 ----
+  E.affStage = u => { u = ensureBeast(u || S.p); let i = 0; D.AFF.thresholds.forEach((t, k) => { if (u.aff >= t) i = k; }); return i; };
+  E.affName = u => D.AFF.stages[E.affStage(u)];
+  function addAff(u, n, quiet) {
+    ensureBeast(u);
+    const from = E.affStage(u);
+    u.aff = Math.max(0, Math.min(100, u.aff + n));
+    const to = E.affStage(u);
+    if (to > from && !quiet) log(`💗 ${u.name}對你的感情變成了「${D.AFF.stages[to]}」。`, 'lvl');
+    return to - from;
+  }
+  E.addAff = function (uidv, n) { const u = E.beasts().find(b => b.uid === uidv) || S.p; addAff(u, n); save(); return u.aff; };
+  // 親密（R18）：化形後、好感「親密」；獸形永遠不行
+  E.canIntimate = u => { u = ensureBeast(u || S.p); return E.humanForm(u) && E.affStage(u) >= 3; };
+
+  // ---- 狂化：安撫、契約符 ----
+  E.soothe = function (uidv) {
+    if (!E.inCamp()) { log('安撫要回學院。', 'warn'); return false; }
+    const u = E.beasts().find(b => b.uid === uidv) || S.p; ensureBeast(u);
+    if (u.rage.v <= 0) { log(`${u.name}很平靜，不需要安撫。`); return false; }
+    const g = D.RAGE.sootheGold * (RG.stage(u.rage) + 1);
+    if (S.gold < g) { log(`安撫要 ${g} 金幣（藥草和時間）。`, 'warn'); return false; }
+    S.gold -= g; RG.add(u.rage, -D.RAGE.soothe);
+    log(`🌿 你陪${u.name}待了一下午（花了 ${g} 金幣）。狂化降到「${RG.name(u.rage)}」。`, 'heal');
+    save(); return true;
+  };
+  E.equipCharm = function (matId, uidv) {
+    const md = D.MATS[matId];
+    if (!md || !md.charm || !E.matCount(matId)) return false;
+    const u = (uidv != null && E.beasts().find(b => b.uid === uidv)) || S.p; ensureBeast(u);
+    takeMat(matId);
+    if (u.charm) S.p.bag.push(mat('charm' + u.charm));
+    u.charm = md.charm;
+    log(`📜 你把${md.name}繫在${u.name}身上（狂化累積 −${D.CHARMS[md.charm].red}%）。`, 'sys');
+    save(); return true;
+  };
+  E.unequipCharm = function (uidv) {
+    const u = (uidv != null && E.beasts().find(b => b.uid === uidv)) || S.p; ensureBeast(u);
+    if (!u.charm) return false;
+    S.p.bag.push(mat('charm' + u.charm)); u.charm = 0; save(); return true;
+  };
+  // 月結（M4 的行事曆會呼叫）：狂化 −5；這個月沒上場的 好感 −3
+  E.monthTick = function () {
+    for (const u of E.beasts()) {
+      ensureBeast(u);
+      RG.add(u.rage, D.RAGE.month);
+      if (!u.usedM) addAff(u, D.AFF.idle, true);
+      u.usedM = false;
+    }
+    save();
+  };
+  // 失控的獸不能帶出門
+  function rageLock() {
+    if (!D.RAGE || S.lv.area.type !== 'camp') return false;
+    const u = E.beasts().find(b => RG.stage(ensureBeast(b).rage) >= 3);
+    if (!u) return false;
+    log(`😾 ${u.name}失控了，不能帶出門。先安撫牠（學院裡）。`, 'warn');
+    return true;
+  }
+
+  // 給 AI 的狀態：契約獸的階段、外形、好感、狂化、能不能親密（AI 只演出，不改數值）
+  { const snap0 = E.snapshot;
+    E.snapshot = function () {
+      const o = snap0();
+      if (FP.CONFIG.game !== 'ark' || !S || !S.p || S.p.kind !== 'beast') return o;
+      o.beasts = E.beasts().map((u, i) => ({ name: u.name, sp: D.CLASSES[u.cls].name, sex: u.bsex || '', lvl: u.lvl, stage: D.EVO.stages[u.evo || 0],
+        form: E.humanForm(u) ? '人形（成年）' : '獸形（不會說話）', aff: E.affName(u), rage: E.rageName(u), ...(u.main ? { br: D.BRANCHES[u.main].name } : {}),
+        ...(i === 0 ? { out: true } : {}), intimate: E.canIntimate(u) }));
+      return o;
+    };
+  }
 
   E.respawn = function () {
     const lost = Math.floor(S.gold * 0.1);

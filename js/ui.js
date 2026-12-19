@@ -73,6 +73,7 @@
     $('btnStairs').onclick = () => act(E.useStairs);
     $('btnBag').onclick = openBag;
     $('btnSkills').onclick = openSkills;
+    if ($('btnBeast')) { if (FP.CONFIG.game !== 'ark') $('btnBeast').classList.add('hidden'); $('btnBeast').onclick = openBeast; }
     $('btnShrineYes').onclick = () => { $('shrineModal').classList.add('hidden'); E.acceptShrine(); render(); };
     $('btnShrineNo').onclick = () => { $('shrineModal').classList.add('hidden'); render(); };
     $('btnEventLater').onclick = () => { $('eventModal').classList.add('hidden'); render(); };
@@ -779,6 +780,7 @@
     if (FP.Bridge.on) renderStory();
     $('btnBag').classList.toggle('dot', p.attrPts > 0);
     $('btnSkills').classList.toggle('dot', p.skillPts > 0);
+    if ($('btnBeast') && p.kind === 'beast' && E.evoCheck) $('btnBeast').classList.toggle('dot', E.evoCheck(p).ok);
   }
 
   function renderLog(S) {
@@ -901,6 +903,51 @@
     if (!p.bag.length) bag.innerHTML = '<div class="emptyslot">背包是空的</div>';
   }
 
+
+  // ---------- ark M2：契約獸（進化、餵核心、狂化、契約符、好感） ----------
+  function openBeast() { stopWalk(); $('beastModal').classList.remove('hidden'); renderBeast(); }
+  function renderBeast() {
+    const S = E.state(), p = S.p, inCamp = E.inCamp(), body = $('beastBody');
+    if (!body || p.kind !== 'beast') return;
+    const ev = E.evoCheck(p), B = D.BRANCHES, rs = E.rageStage(p), af = E.affStage(p);
+    const meter = (v, max, cls) => `<span class="bar ${cls}"><span class="fill" style="width:${Math.min(100, 100 * v / max)}%"></span><span>${Math.round(v)}/${max}</span></span>`;
+    const brRow = D.BRANCH_IDS.map(b => `<span class="br${p.main === b ? ' main' : p.sub === b ? ' sub' : ''}" title="${B[b].name}">${B[b].ch} ${B[b].name.replace('系', '')} <b>${p.bc[b] || 0}</b>${p.main === b ? '<i>主</i>' : p.sub === b ? '<i>副</i>' : ''}</span>`).join('');
+    let h = `<div class="bx-head">${p.ch} <b>${esc(p.name)}</b>（${esc(D.CLASSES[p.cls].name)}・${p.bsex || ''}）Lv${p.lvl}　階段：<b>${D.EVO.stages[p.evo]}</b>${E.humanForm(p) ? '　<span class="tag">人形</span>' : ''}</div>`;
+    h += `<div class="bx-row">好感 ${meter(p.aff, 100, 'aff')} <b>${D.AFF.stages[af]}</b>${E.canIntimate(p) ? '　<span class="tag">親密 ✓</span>' : ''}</div>`;
+    h += `<div class="bx-row">狂化 ${meter(p.rage.v, 100, 'rage r' + rs)} <b>${E.rageName(p)}</b>${rs ? `（不聽話 ${Math.round(D.RAGE.disobey[rs] * 100)}%${rs >= 3 ? '・不能出門' : ''}）` : ''}${inCamp && p.rage.v > 0 ? ` <button class="ghost" id="bxSoothe">🌿 安撫（${D.RAGE.sootheGold * (rs + 1)} 金）</button>` : ''}</div>`;
+    h += `<div class="bx-row">契約符：${p.charm ? `${D.CHARMS[p.charm].name}（狂化 −${D.CHARMS[p.charm].red}%） <button class="ghost" id="bxUncharm">取下</button>` : '無'}`;
+    const charms = S.p.bag.filter(b => b.kind === 'mat' && D.MATS[b.id] && D.MATS[b.id].charm);
+    charms.forEach(c => { h += ` <button class="ghost bx-charm" data-id="${c.id}">繫上${esc(c.name)}×${c.n}</button>`; });
+    h += `</div><div class="bx-br">${brRow}<span class="br">合計 <b>${p.cores}</b></span></div>`;
+    // 進化
+    if (ev.max) h += `<div class="bx-evo">已經是最終階段。</div>`;
+    else {
+      h += `<div class="bx-evo"><b>下一階：${ev.name}</b>　`;
+      if (!ev.ok) h += `還差：${ev.miss.join('、')}`;
+      else if (!inCamp) h += '條件達成，回學院宿舍就能進化。';
+      else if (ev.pickMain) h += '選一個主系進化：' + E.mainChoices(p).map(b => `<button class="bx-evolve" data-b="${b}">${B[b].ch} ${B[b].name}</button>`).join(' ');
+      else if (ev.pickSub && E.subChoices(p).length) h += '可以順便選副系（只能學前 2 層）：' + E.subChoices(p).map(b => `<button class="bx-evolve" data-b="${b}">${B[b].ch} ${B[b].name}</button>`).join(' ') + ' <button class="ghost bx-evolve" data-b="">不選副系，直接進化</button>';
+      else h += `<button class="bx-evolve" data-b="">✨ 進化</button>`;
+      h += '</div>';
+    }
+    // 核心
+    const cores = E.coreList();
+    h += `<div class="bx-sub">核心${inCamp ? '（學院裡餵不花回合）' : '（野外餵一顆花 1 回合）'}</div><div class="bx-cores">`;
+    if (!cores.length) h += '<span class="emptyslot">背包裡沒有核心。打倒怪物有機會掉落，頭目必掉。</span>';
+    cores.forEach(c => { const md = D.MATS[c.id], rg = E.rageGain(p, md.core);
+      h += `<button class="bx-feed" data-id="${c.id}" title="${esc(md.desc)}">${md.ch} ${esc(c.name)} ×${c.n}<small>經驗+${md.clv * D.CORE.xpPer}${rg ? `・狂化+${rg}` : ''}</small></button>`; });
+    h += '</div>';
+    // 待命的獸（狂化、好感一覽）
+    const others = E.beasts().slice(1);
+    if (others.length) h += '<div class="bx-sub">待命</div>' + others.map(u => `<div class="bx-row">${u.ch} ${esc(u.name)} Lv${u.lvl}・${D.EVO.stages[u.evo || 0]}・好感 ${E.affName(u)}・狂化 ${E.rageName(u)}</div>`).join('');
+    body.innerHTML = h;
+    body.querySelectorAll('.bx-feed').forEach(b => b.onclick = () => { act(() => E.feed(b.dataset.id)); renderBeast(); });
+    body.querySelectorAll('.bx-evolve').forEach(b => b.onclick = () => { E.evolve(b.dataset.b || null); render(); renderBeast(); });
+    body.querySelectorAll('.bx-charm').forEach(b => b.onclick = () => { E.equipCharm(b.dataset.id); render(); renderBeast(); });
+    if ($('bxUncharm')) $('bxUncharm').onclick = () => { E.unequipCharm(); render(); renderBeast(); };
+    if ($('bxSoothe')) $('bxSoothe').onclick = () => { E.soothe(p.uid); render(); renderBeast(); };
+  }
+
   // ---------- 技能樹 ----------
   let pickSlotFor = null;
   function openSkills() { stopWalk(); pickSlotFor = null; $('skillModal').classList.remove('hidden'); renderSkills(); }
@@ -922,7 +969,8 @@
     $('hbHint').textContent = pickSlotFor ? `選一格放入「${D.SKILLS[pickSlotFor].name}」` : '點技能卡的「放技能欄」，再點上面一格；點已放的格子可以清空。';
     const box = $('trees'); box.innerHTML = '';
     const fallenOpen = E.fallenUnlocked();
-    for (const t of c.trees.concat(['fallen'])) {
+    if (E.skillTrees) { const ev = p.kind === 'beast' && E.evoCheck(p); if (ev && !p.main) box.insertAdjacentHTML('beforeend', `<div class="emptyslot">分支技能（亡靈／龍／水妖／蟲／機甲）要在進化成「成長體」時選定主系才會出現。到「🐾 契約獸」看進化條件。</div>`); }
+    for (const t of (E.skillTrees ? E.skillTrees() : c.trees.concat(['fallen']))) {
       const col = document.createElement('div'); col.className = 'tree' + (t === 'fallen' ? ' fallen-tree' : '');
       col.innerHTML = `<h3>${D.TREES[t].name}</h3>`;
       if (t === 'fallen' && !fallenOpen) {
@@ -937,7 +985,7 @@
         card.innerHTML =
           `<div class="sc-top"><span class="sc-ico">${FP.ico('sk_' + id, sk.ch)}</span><span class="sc-name">${sk.name}</span>` +
           `<span class="sc-lv">${L}/${D.SKILL_MAX}${E.slx(id) > L ? ` <em>(+${E.slx(id) - L})</em>` : ''}</span></div>` +
-          `<div class="sc-meta">${D.TYPE_NAME[sk.type]}　需求 ${sk.corr ? '腐化「' + D.CORRUPTION.stages[sk.corr] + '」' : 'Lv' + D.TIER_LVL[sk.tier - 1]}${sk.mp ? '　法力 ' + sk.mp : ''}${sk.hp ? '　生命 ' + sk.hp : ''}${req ? '　' + req : ''}</div>` +
+          `<div class="sc-meta">${D.TYPE_NAME[sk.type]}　需求 ${E.skillNeed ? E.skillNeed(id) : (sk.corr ? '腐化「' + D.CORRUPTION.stages[sk.corr] + '」' : 'Lv' + D.TIER_LVL[sk.tier - 1])}${sk.mp ? '　法力 ' + sk.mp : ''}${sk.hp ? '　生命 ' + sk.hp : ''}${req ? '　' + req : ''}</div>` +
           `<div class="sc-desc">${L ? '目前：' + esc(sk.desc(E.slx(id))) : esc(sk.desc(1))}</div>` +
           (L && L < D.SKILL_MAX ? `<div class="sc-next">下一級：${esc(sk.desc(E.slx(id) + 1))}</div>` : '');
         const row = document.createElement('div'); row.className = 'sc-btns';

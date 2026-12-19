@@ -648,3 +648,25 @@ body.wide #skills .skill .ico .icn { width: 32px; height: 32px; }
 #mercbar .bb .bar.mb { width: 70px; flex: none; }
 #mercbar .bb i { font-style: normal; font-size: 11px; opacity: .8; }
 #mercbar .bb button { padding: 0 6px; font-size: 11px; }
+
+/* ark M2：契約獸面板 */
+#beastBody { display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+#beastBody .bx-head { font-size: 15px; }
+#beastBody .bx-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+#beastBody .bar { display: inline-block; position: relative; width: 140px; height: 14px; background: #222; border-radius: 3px; overflow: hidden; vertical-align: middle; }
+#beastBody .bar .fill { position: absolute; left: 0; top: 0; bottom: 0; }
+#beastBody .bar > span:last-child { position: relative; font-size: 11px; padding-left: 4px; }
+#beastBody .bar.aff .fill { background: #c25a86; }
+#beastBody .bar.rage .fill { background: #7a6a3a; }
+#beastBody .bar.rage.r1 .fill { background: #b08a2a; }
+#beastBody .bar.rage.r2 .fill { background: #c2552a; }
+#beastBody .bar.rage.r3 .fill { background: #d0302a; }
+#beastBody .tag { background: #3a2a4a; border-radius: 3px; padding: 0 5px; font-size: 11px; }
+#beastBody .bx-br { display: flex; flex-wrap: wrap; gap: 6px; }
+#beastBody .br { border: 1px solid #444; border-radius: 4px; padding: 2px 6px; }
+#beastBody .br.main { border-color: #d4a640; } #beastBody .br.sub { border-color: #6a8ac2; }
+#beastBody .br i { font-style: normal; font-size: 10px; margin-left: 3px; opacity: .8; }
+#beastBody .bx-evo { border: 1px dashed #555; border-radius: 4px; padding: 6px; line-height: 1.9; }
+#beastBody .bx-sub { opacity: .75; margin-top: 4px; }
+#beastBody .bx-cores { display: flex; flex-wrap: wrap; gap: 6px; }
+#beastBody .bx-feed small { display: block; font-size: 10px; opacity: .8; }
