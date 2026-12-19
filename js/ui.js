@@ -120,6 +120,10 @@
     document.querySelectorAll('#townTabs button').forEach(b => b.onclick = () => { townTab = b.dataset.tab; renderTown(); });
     document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { $(b.dataset.close).classList.add('hidden'); render(); });
     $('btnRespawn').onclick = () => act(E.respawn);
+    // 開新對話時的詢問（bridge 判斷）：接續＝排一個「接續存檔」劇情節點，下一次送出時交給 AI
+    FP.askResume = () => { $('resumeModal').classList.remove('hidden'); };
+    $('btnResume').onclick = () => { $('resumeModal').classList.add('hidden'); E.resumeBeat(); render(); };
+    $('btnResumeNew').onclick = () => { if (twoStep($('btnResumeNew'), '開新局（從創角開始）')) { $('resumeModal').classList.add('hidden'); openClassSelect(); } };
     $('btnNew').onclick = () => { if (twoStep($('btnNew'), '重新開始')) { $('saveModal').classList.add('hidden'); openClassSelect(); } };
     $('btnSave').onclick = openSave;
     $('clFindGo').onclick = () => { $('clFindMsg').textContent = '讀取中…'; FP.Cloud.find($('clFindIn').value).then(e => { $('clFindMsg').textContent = e; }); };

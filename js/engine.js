@@ -1402,6 +1402,10 @@
     if (S.beats.length > 8) S.beats.shift();
   }
   E.beats = () => ((S && S.beats) || []).slice();
+  // 開新對話（M7）：玩家可能為了避免 AI 失憶而總結重開。面板要知道這份存檔有沒有跟 AI 講過話，才決定要不要問「接續／開新局」
+  E.markTalked = () => { if (S && S.ext && !S.ext.talked) { S.ext.talked = 1; save(); } };
+  E.talked = () => !!(S && S.p && S.ext && (S.ext.talked || (S.cal && (S.cal.y > 1 || S.cal.m > 1))));
+  E.resumeBeat = () => { if (!S || !S.p) return; S.beats = (S.beats || []).filter(b => b.k !== 'resume'); beat({ k: 'resume', where: (S.lv && S.lv.area && S.lv.area.name) || '方舟學院' }); save(); };
   E.clearBeats = n => {
     if (!S) return;
     const gone = n ? (S.beats || []).slice(0, n) : (S.beats || []);
