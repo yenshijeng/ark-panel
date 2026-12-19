@@ -7,7 +7,10 @@
 (function () {
   const FP = window.FP;
   const OPN = '[[' + 'ARK]]', CLS = '[[' + '/ARK]]';
-  const TAIL = '（以上是面板狀態，下面是主角這一輪的行動。請直接用劇情回應：純演出，不寫數值、獎勵、物品；不替主角做決定；交談時由那位角色回應主角。）';
+  const TAIL0 = '（以上是面板狀態，下面是主角這一輪的行動。請直接用劇情回應：純演出，不寫數值、獎勵、物品；不替主角做決定；交談時由那位角色回應主角。）';
+  // ark：底線（獸形不說話、不涉及親密；化形後成年）＋好感回報格式。整段不能有其他全形右括號，版面規則才藏得起來
+  const TAIL_ARK = '（以上是面板狀態，下面是主角這一輪的行動。請直接用劇情回應：純演出，不寫數值、獎勵、物品；不替主角做決定；交談時由那位角色回應主角。契約獸在獸形時不會說人話、完全不涉及親密；化形後一律是成年人。某隻契約獸對主角的感情這一輪明顯變好或變壞時，在回覆最後單獨一行寫〔好感:牠的名字＋〕或〔好感:牠的名字－〕，每隻最多一次，沒有變化就不寫。）';
+  const TAILF = () => FP.CONFIG.game === 'ark' ? TAIL_ARK : TAIL0;
   const B = FP.Bridge = {
     on: window.parent !== window,
     ready: false, busy: false, items: [], note: '',
@@ -41,6 +44,11 @@
       case 'revive': return `【劇情】主角用魂燈芯喚回了${b.name}（${b.sp}），牠記得一切。請演出重逢。`;
       case 'rebirth': return `【劇情】${b.name}（${b.sp}）的魂核在孵化廊重新變成蛋，破殼後是幼體，不記得學過的招式，卻記得主角。`;
       case 'yearEnd': return '【劇情】第一學年結束。三年級的畢業典禮上，學姊夏槿上台領了證書，之後再也沒有人見過她；她的白狐不在畢業名單上。學生會長白若蘅第一次對主角說：「別升得太快。」請演出典禮與之後的夜晚。';
+      case 'affUp': return `【劇情】${b.name}（${b.sp}）對主角的感情變成了「${b.stage}」。請在這一輪自然地演出一個看得出變化的小動作${b.human ? '或一句話' : '（獸形不會說話）'}。`;
+      case 'rage': return `【劇情】${b.name}（${b.sp}）吃了太多不合的核心，狂化到了「${b.stage}」：眼神發紅、不太聽話。請演出牠的異狀，不要寫成牠傷害主角。`;
+      case 'release': return b.fresh ? `【劇情】主角放走了剛締約的${b.name}（${b.sp}幼體），沒有帶牠回宿舍。` : `【劇情】主角在宿舍解除了和${b.name}（${b.sp}，${b.stage}，關係「${b.aff}」）的契約。請演出放生的場面：牠的反應、另外兩隻的反應，以及校門外來收走牠的人。不替主角下結論。`;
+      case 'hatch': return `【劇情】入學當晚，學院的孵化廊。主角走過一排排發光的蛋，有一顆回應了主角：破殼的是一隻${b.sp}的幼體，主角替牠取名${b.name}（化形後是${b.bsex}性）。牠的性格偏${b.temper || '黏人'}。請演出破殼與第一次對視：照主角的名字、性別、年齡、身分與外貌寫出主角；幼體只會叫、會蹭人，不會說話。帶主角來的學姊夏槿在一旁看著。結尾停在幼體做出一個動作、等主角回應的地方，不替主角回應。`;
+      case 'firstNight': return `【劇情】破殼之後，學姊夏槿帶主角認識學院：課程表、公告板上的排名、一整排的探索之門，最後提醒「別一個人去校門外，那裡有人會跟你買東西」。接著到宿舍小院，同寮的兩個一年級生初見：溫禾很友善，祁朔已經在打量主角的獸、盤算著什麼。小院裡只有一個窩，${b.name}擠到主角床邊睡。結尾停在宿舍的夜晚，讓主角回應。`;
       case 'capture': return `【劇情】主角在${b.area}和一隻野生的${b.sp}幼體締約了，牠叫${b.name}。牠還是幼體，只會叫、會蹭人，不會說話。`;
       case 'south': return `【劇情】第 1 章結束後，主角跟著商隊南下，抵達沉沙商都城外的商隊驛站「七泉驛」，第 2 章開始。這一幕要寫出：${b.see}。結尾停在主角剛抵達驛站、可以開始行動的地方。`;
       case 'arrive': return '【劇情】主角剛走進灰燼哨站，伊蘿絲修女迎上來，拉著主角到篝火邊替手臂的傷口包紮。請演出這一場：照主角的名字、性別、職業與外貌寫出主角的樣子；伊蘿絲邊包紮邊說話，篝火旁的人也注意到了新來的人。結尾停在伊蘿絲問主角一個問題（例如這七天去了哪裡），讓主角回應，不替主角回答。';
@@ -69,6 +77,11 @@
       case 'revive': return '喚回' + b.name;
       case 'rebirth': return b.name + '重生';
       case 'yearEnd': return '第一學年結束';
+      case 'affUp': return b.name + '：' + b.stage;
+      case 'rage': return b.name + '狂化：' + b.stage;
+      case 'release': return '放生' + b.name;
+      case 'hatch': return '破殼：' + b.name;
+      case 'firstNight': return '宿舍的第一夜';
       case 'capture': return '締約：' + b.name;
       case 'south': return '南下沉沙商都';
       case 'arrive': return '伊蘿絲替你包紮';
@@ -86,7 +99,7 @@
     if (o.npc) snap.npc = { name: o.npc.name, title: o.npc.title || '', line: o.npc.line || '' };
     if (o.npc && o.npc.priv) snap.npc.private = { place: o.npc.priv.name, see: o.npc.priv.see };
     // 狀態放前面、主角的行動放最後：實測（Sonnet 4.5）狀態放在最後時，AI 會把整則當成設定，只回「OK」
-    return { text: OPN + JSON.stringify(snap) + CLS + TAIL + '\n\n' + lines.join('\n'), n: beats.length };
+    return { text: OPN + JSON.stringify(snap) + CLS + TAILF() + '\n\n' + lines.join('\n'), n: beats.length };
   };
   // 送出：填入聊天輸入框並按送出（由載入器代按）
   B.send = function (o) {
@@ -108,7 +121,7 @@
     const sig = JSON.stringify(snap);
     if (sig === armSig) return;
     armSig = sig;
-    post({ t: 'arm', obj: snap, tail: TAIL, lines: FP.E.beats().map(B.beatLine).filter(Boolean) });
+    post({ t: 'arm', obj: snap, tail: TAILF(), lines: FP.E.beats().map(B.beatLine).filter(Boolean) });
   };
   B.min = () => post({ t: 'min' });
   // 同步碼備份到 LunaTalk 頁面（換卡也讀得到；空字串＝移除）
@@ -118,7 +131,7 @@
   window.addEventListener('message', e => {
     const d = e.data;
     if (!d || d.lt !== 1 || e.source !== window.parent) return;
-    if (d.t === 'hist') { B.items = d.items || []; if (typeof d.busy === 'boolean') B.busy = d.busy; if (!B.busy && /回覆中/.test(B.note)) B.note = ''; changed(); }
+    if (d.t === 'hist') { B.items = d.items || []; if (FP.E.aiAff) FP.E.aiAff(B.items); if (typeof d.busy === 'boolean') B.busy = d.busy; if (!B.busy && /回覆中/.test(B.note)) B.note = ''; changed(); }
     else if (d.t === 'busy') { B.busy = !!d.on; if (!B.busy && /回覆中/.test(B.note)) B.note = ''; changed(); }
     else if (d.t === 'fillres') { if (d.s && d.s !== '已送出') { B.note = d.s; B.busy = false; } changed(); }
     else if (d.t === 'consumed') { FP.E.clearBeats(); armSig = ''; changed(); }

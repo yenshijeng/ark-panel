@@ -69,9 +69,15 @@
     <div id="cmHint" class="mut hidden">開始前可以先選 AI 模型（劇情演出靠它）；之後也能在上方換。</div>
     <div id="classCards"></div>
     <div id="idForm" class="hidden">
+      <div class="id-h">你</div>
       <label>名字 <input id="idName" maxlength="12"></label>
       <div class="id-sex">性別　<label><input type="radio" name="idSex" value="男" checked> 男</label>　<label><input type="radio" name="idSex" value="女"> 女</label></div>
+      <label class="ark-only">年齡（20 歲以上）<input id="idAge" type="number" min="20" max="60" value="20"></label>
+      <label class="ark-only">入學前的身分 <select id="idJob"><option>大學生</option><option>研究生</option><option>上班族</option><option value="">自訂……</option></select><input id="idJobTxt" maxlength="16" placeholder="例：便利商店店員" class="hidden"></label>
       <label>外貌（一句，可留空）<input id="idLook" maxlength="40" placeholder="例：左頰有一道舊疤，灰色短髮"></label>
+      <div class="id-h ark-only">牠（化形後的性別現在就決定）</div>
+      <label class="ark-only">名字 <input id="idBeast" maxlength="8"></label>
+      <div class="id-sex ark-only">性別　<label><input type="radio" name="idBSex" value="男"> 男</label>　<label><input type="radio" name="idBSex" value="女" checked> 女</label></div>
       <button id="btnStartGame" class="big">踏上灰燼之路</button>
     </div>
     <div id="clFind" class="cl-find hidden">

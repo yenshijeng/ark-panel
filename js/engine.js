@@ -1402,7 +1402,13 @@
     if (S.beats.length > 8) S.beats.shift();
   }
   E.beats = () => ((S && S.beats) || []).slice();
-  E.clearBeats = n => { if (!S) return; S.beats = n ? (S.beats || []).slice(n) : []; save(); };
+  E.clearBeats = n => {
+    if (!S) return;
+    const gone = n ? (S.beats || []).slice(0, n) : (S.beats || []);
+    S.beats = n ? (S.beats || []).slice(n) : [];
+    if (FP.CONFIG.game === 'ark' && gone.some(b => b.k === 'hatch') && !S.flags.firstNight) { S.flags.firstNight = true; beat({ k: 'firstNight', name: S.p.name }); }   // 破殼之後：宿舍的第一夜
+    save();
+  };
   E.addCorruption = function (n) {
     const p = S.p, wasNear = CG.near(p.corr);
     const r = CG.add(p.corr, n);
@@ -1459,6 +1465,7 @@
       attrPts: 0, skillPts: 1, skills: {}, hotbar: new Array(D.HOTBAR).fill(null), cd: {}, aura: null, buffs: {}, respecs: 0,
       equip: {}, bag: [], belt: [null, null, null, null], rk: { on: true, anon: false },
       pname: (who && who.name) || (D.CLASSES[cls].defNames && who && who.sex ? D.CLASSES[cls].defNames[who.sex] : D.CLASSES[cls].defName), sex: (who && who.sex) || '男', look: (who && who.look) || '' };
+    if (FP.CONFIG.game === 'ark') { S.p.age = (who && who.age) || 20; S.p.job = (who && who.job) || '大學生'; }
     if (c.start[0]) S.p.equip.weapon = makeItem(c.start[0], 1, 'normal');
     if (c.start[1]) S.p.equip.armor = makeItem(c.start[1], 1, 'normal');
     Object.assign(S.p, { uid: uid++, kind: 'beast', faction: 'player', ctrl: 'player', playable: true, name: (who && who.beast) || c.beastName || c.name, ch: c.ch, bsex: (who && who.bsex) || c.defSex, honmei: true });
@@ -1466,13 +1473,12 @@
     if (FP.CONFIG.game === 'ark') { S.wps = ['camp']; S.dex = {}; S.trip = null; S.arena = null; calInit(); }
     S.p.corr = CG.blank();
     ensureBeast(S.p);
-    S.p.bag.push(mat('scroll_id', 2));
-    S.p.bag.push(mat('scroll_tp', 2));
+    if (FP.CONFIG.game !== 'ark') { S.p.bag.push(mat('scroll_id', 2)); S.p.bag.push(mat('scroll_tp', 2)); }
     S.p.stash = []; S.p.shop = []; S.p.status = {};
     S.p.belt = cls === 'mage' ? [potion('hp'), potion('mp'), potion('mp'), null] : [potion('hp'), potion('hp'), potion('mp'), null];
     recalc(); S.p.hp = S.st.maxhp; S.p.mp = S.st.maxmp;
     enterLevel('camp', 'start');
-    if (FP.CONFIG.game === 'ark') { log(`${S.p.pname}帶著${S.p.name}（${c.name}）來到了方舟學院。${D.CAMPS.academy.intro}`, 'sys'); log('走過去撞一下學院裡的人就能和他們交談。踩上中間的傳送點打開「探索之門」，這個月只開了迷霧森林；回來之後到宿舍找梅姨（🧺）「結束這個月」。你有 1 點技能點，打開「技能」學第一招。', 'sys'); }
+    if (FP.CONFIG.game === 'ark') { beat({ k: 'hatch', name: S.p.name, sp: c.name, bsex: S.p.bsex, temper: S.p.temper }); log(`${S.p.pname}帶著${S.p.name}（${c.name}）來到了方舟學院。${D.CAMPS.academy.intro}`, 'sys'); log('走過去撞一下學院裡的人就能和他們交談。踩上中間的傳送點打開「探索之門」，這個月只開了迷霧森林；回來之後到宿舍找梅姨（🧺）「結束這個月」。你有 1 點技能點，打開「技能」學第一招。', 'sys'); }
     else {
     log(`${S.p.pname}（${c.name}）來到了灰燼哨站。${D.CAMPS.ash.intro}`, 'sys');
     beat({ k: 'arrive' });   // 第一場戲：伊蘿絲替主角包紮（M7-5，由玩家按「劇情」送出）
@@ -2647,7 +2653,7 @@
   // S.p＝在場的獸；S.roster＝待命的獸；S.ext.pend＝契約位滿時帶回來、還沒決定的幼體
   // 訓練師的東西（背包、腰帶、倉庫、名字…）放在在場那隻獸身上，換獸時一起搬過去
   // ======================================================================
-  const TR_KEYS = ['bag', 'belt', 'stash', 'shop', 'black', 'rk', 'pname', 'sex', 'look', 'cheat', 'tamp', 'inTown', 'amberStock', 'deep'];
+  const TR_KEYS = ['bag', 'belt', 'stash', 'shop', 'black', 'rk', 'pname', 'sex', 'look', 'age', 'job', 'met', 'cheat', 'tamp', 'inTown', 'amberStock', 'deep'];
   const bench = () => S.roster.filter(u => u.kind === 'beast');
   E.beasts = () => [S.p].concat(bench());
   E.pending = () => (S.ext && S.ext.pend) || null;
@@ -2756,11 +2762,12 @@
   E.release = function (uidv) {
     if (S.lv.area.type !== 'camp') { log('放生要回學院再做。', 'warn'); return false; }
     const X = S.ext;
-    if (X.pend && X.pend.uid === uidv) { log(`你放開了${X.pend.name}。牠回頭看了你一眼，走進了霧裡。`, 'sys'); X.pend = null; save(); return true; }
+    if (X.pend && X.pend.uid === uidv) { log(`你放開了${X.pend.name}。牠回頭看了你一眼，走進了霧裡。`, 'sys'); if (!S._selling) beat({ k: 'release', name: X.pend.name, sp: D.CLASSES[X.pend.cls].name, fresh: true }); X.pend = null; save(); return true; }
     const u = bench().find(r => r.uid === uidv);
     if (!u) { log(uidv === S.p.uid ? '在場的契約獸要先換下來，才能放生。' : '找不到這隻契約獸。', 'warn'); return false; }
     S.roster = S.roster.filter(r => r !== u);
     log(`你解除了和${u.name}的契約。校門外，有人會把牠收走。`, 'sys');
+    if (!S._selling) beat({ k: 'release', name: u.name, sp: D.CLASSES[u.cls].name, stage: D.EVO.stages[u.evo || 0], aff: E.affName(u) });
     (X.released = X.released || []).push({ name: u.name, cls: u.cls, lvl: u.lvl, turn: S.turn });
     if (X.pend && E.beasts().length < FP.CONFIG.party.rosterMax) { S.roster.push(X.pend); log(`${X.pend.name}正式成了你的契約獸。`, 'lvl'); X.pend = null; }
     save(); return true;
@@ -2780,6 +2787,7 @@
     u.rage = u.rage || RG.blank();
     if (u.aff == null) u.aff = u.honmei ? D.AFF.honmei : D.AFF.start;
     if (u.charm == null) u.charm = 0;
+    if (!u.temper && D.TEMPERS) u.temper = D.TEMPERS[(u.uid * 7 + u.cls.length) % D.TEMPERS.length];   // 性格：給 AI 演出用，不影響數值
     if (u.born && !u.bornDone) { u.bc[u.born] = (u.bc[u.born] || 0) + 1; u.cores++; u.bornDone = true; }   // 出生系：當作吃過 1 顆
     return u;
   }
@@ -2882,7 +2890,7 @@
     beastXp(xp);
     addAff(p, D.AFF.feed);
     let t = `🍖 ${p.name}吃下了${md.name}（經驗 +${xp}、${D.BRANCHES[br].name} ${p.bc[br]}）。`;
-    if (rg) { const r = RG.add(p.rage, rg); t += ` 牠的眼神有點不對勁（狂化 +${rg}）。`; if (r.to > r.from) log(`⚠ ${p.name}的狂化升到「${D.RAGE.stages[r.to]}」。`, 'warn'); }
+    if (rg) { const r = RG.add(p.rage, rg); t += ` 牠的眼神有點不對勁（狂化 +${rg}）。`; if (r.to > r.from) { log(`⚠ ${p.name}的狂化升到「${D.RAGE.stages[r.to]}」。`, 'warn'); if (r.to >= 2) beat({ k: 'rage', name: p.name, sp: D.CLASSES[p.cls].name, stage: D.RAGE.stages[r.to] }); } }
     log(t, 'loot');
     const ev = E.evoCheck(p); if (ev.ok) log(`✨ ${p.name}可以進化成「${D.EVO.stages[p.evo + 1]}」了（回學院宿舍進化）。`, 'lvl');
     if (E.inCamp()) { save(); return true; }
@@ -2940,7 +2948,7 @@
     const from = E.affStage(u);
     u.aff = Math.max(0, Math.min(100, u.aff + n));
     const to = E.affStage(u);
-    if (to > from && !quiet) log(`💗 ${u.name}對你的感情變成了「${D.AFF.stages[to]}」。`, 'lvl');
+    if (to > from && !quiet) { log(`💗 ${u.name}對你的感情變成了「${D.AFF.stages[to]}」。`, 'lvl'); beat({ k: 'affUp', name: u.name, sp: D.CLASSES[u.cls].name, stage: D.AFF.stages[to], human: E.humanForm(u) }); }
     return to - from;
   }
   E.addAff = function (uidv, n) { const u = E.beasts().find(b => b.uid === uidv) || S.p; addAff(u, n); save(); return u.aff; };
@@ -2992,17 +3000,53 @@
     return true;
   }
 
-  // 給 AI 的狀態：契約獸的階段、外形、好感、狂化、能不能親密（AI 只演出，不改數值）
+  // 給 AI 的狀態（M5）：主角、時間地點、契約獸（階段、外形、性格、好感、狂化、能不能親密）。AI 只演出，不改數值
   { const snap0 = E.snapshot;
     E.snapshot = function () {
-      const o = snap0();
-      if (FP.CONFIG.game !== 'ark' || !S || !S.p || S.p.kind !== 'beast') return o;
-      o.beasts = E.beasts().map((u, i) => ({ name: u.name, sp: D.CLASSES[u.cls].name, sex: u.bsex || '', lvl: u.lvl, stage: D.EVO.stages[u.evo || 0],
-        form: E.humanForm(u) ? '人形（成年）' : '獸形（不會說話）', aff: E.affName(u), rage: E.rageName(u), ...(u.main ? { br: D.BRANCHES[u.main].name } : {}),
-        ...(i === 0 ? { out: true } : {}), intimate: E.canIntimate(u) }));
+      if (FP.CONFIG.game !== 'ark' || !S || !S.p || S.p.kind !== 'beast') return snap0();
+      const p = S.p, c = E.cal(), T0 = S.trip;
+      const o = { name: p.pname, sex: p.sex, age: p.age || 20, job: p.job || '', look: p.look || '',
+        when: c ? c.label : '', where: S.lv.area.name, ...(T0 ? { trip: T0.trial ? '試煉中' : '探索中' } : {}) };
+      o.beasts = E.beasts().map((u, i) => ({ name: u.name, sp: D.CLASSES[u.cls].name, sex: u.bsex || '', temper: u.temper || '', lvl: u.lvl, stage: D.EVO.stages[u.evo || 0],
+        form: E.humanForm(u) ? '人形（成年，保留物種的耳尾等特徵，會說話）' : '獸形（不會說人話）', aff: E.affName(u), rage: E.rageName(u),
+        ...(u.main ? { br: D.BRANCHES[u.main].name } : {}), ...(i === 0 && !E.inCamp() ? { out: true } : {}), ...(u.down ? { down: true } : {}), intimate: E.canIntimate(u) }));
+      if (S.ext.pend) o.pend = S.ext.pend.name + '（剛締約、還在等主角決定）';
+      if (E.souls().length) o.souls = E.souls().map(x => x.u.name).join('、') + '（魂核）';
       return o;
     };
   }
+  // AI 回報好感方向：回覆裡的〔好感:名字＋〕／〔好感:名字－〕。面板決定數值（D.AFF.ai），每隻每月加分有上限
+  const AFF_RE = /〔好感[:：]\s*([^〔〕＋－+\-\s]{1,8})\s*([＋+－-])〕/g;
+  function djb2(t) { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) >>> 0; return h.toString(36); }
+  E.aiAff = function (items) {
+    if (FP.CONFIG.game !== 'ark' || !S || !S.p) return 0;
+    const seen = S.ext.affSeen = S.ext.affSeen || [];
+    let n = 0;
+    for (const it of items || []) {
+      if (it.r !== 'a') continue;
+      const txt = (it.b || []).map(b => b.t || '').join('\n');
+      const ms = [...txt.matchAll(AFF_RE)];
+      if (!ms.length) continue;
+      const sig = djb2(txt);
+      if (seen.includes(sig)) continue;
+      seen.push(sig); if (seen.length > 80) seen.shift();
+      const done = {}, mk = S.cal ? S.cal.y + '-' + S.cal.m : '';
+      for (const m of ms) {
+        const u = E.beasts().find(b => b.name === m[1]);
+        if (!u || done[u.uid]) continue;
+        done[u.uid] = 1;
+        const up = /[＋+]/.test(m[2]);
+        if (!u.aiM || u.aiM.k !== mk) u.aiM = { k: mk, n: 0 };
+        if (up && u.aiM.n >= D.AFF.aiCap) continue;
+        const d = up ? D.AFF.ai : -D.AFF.ai;
+        if (up) u.aiM.n += d;
+        addAff(u, d); n++;
+        log(up ? `💗 ${u.name}好像更親近你了。` : `💔 ${u.name}有點疏遠你。`, 'sys');
+      }
+    }
+    if (n) save();
+    return n;
+  };
 
   // ======================================================================
   // ark M3：世界與怪物（新怪物能力、出生系、輔助素材、鬥技場）
@@ -3341,7 +3385,8 @@
     const u = (S.ext.pend && S.ext.pend.uid === uidv) ? S.ext.pend : bench().find(b => b.uid === uidv);
     if (!u) return false;
     const g = u.lvl * AC.sellPer;
-    if (!E.release(uidv)) return false;
+    S._selling = true; const okr = E.release(uidv); S._selling = false;
+    if (!okr) return false;
     S.gold += g; S.flags.sold = (S.flags.sold || 0) + 1;
     log(`🦡 老鼬把${u.name}的契約收了過去，數給你 ${g} 金幣。牠被裝進籠子時，一直回頭看你。`, 'warn');
     beat({ k: 'sold', name: u.name, sp: D.CLASSES[u.cls].name });

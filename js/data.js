@@ -1173,7 +1173,9 @@
   D.RAGE = { thresholds: [0, 20, 40, 60], max: 100, floorRatio: 0, stages: ['平穩', '躁動', '失控邊緣', '失控'],
     off: 4, disobey: [0, 0.10, 0.25, 0.40], month: -5, soothe: 30, sootheGold: 60 };
   // 好感：0–100
-  D.AFF = { thresholds: [0, 20, 50, 80], stages: ['陌生', '熟悉', '信任', '親密'], feed: 1, boss: 3, idle: -3, start: 10, honmei: 20 };
+  D.AFF = { thresholds: [0, 20, 50, 80], stages: ['陌生', '熟悉', '信任', '親密'], feed: 1, boss: 3, idle: -3, start: 10, honmei: 20, ai: 2, aiCap: 6 };   // ai：AI 回報一次＋／－的分數；aiCap：每隻每月由 AI 加的上限
+  // 契約獸的性格（給 AI 演出，不影響數值）
+  D.TEMPERS = ['黏人', '高傲', '膽小', '好奇', '倔強', '溫吞', '愛撒嬌', '警戒心重', '貪吃', '安靜'];
   // 核心：怪物掉落；等級決定餵食經驗（等級 × 10）
   D.CORE = { lv: [2, 5, 9, 14, 20], tierName: ['一', '二', '三', '四', '五'], drop: 0.30, bossN: 3, xpPer: 10 };
   D.BRANCH_IDS.forEach(b => D.CORE.lv.forEach((lv, i) => {

@@ -10,7 +10,8 @@ var rules = [
   { id: 'ark-panel', name: '方舟御獸學院面板載入器 v1.0', find: '[[ARK_PANEL]]',
     replace: '<span hidden></span><img src="data:," alt="" style="display:none" onerror="' + js + '">', enabled: true },
   { id: 'ark-state', name: '藏起面板狀態', find: '/\\[\\[ARK\\]\\][\\s\\S]*?\\[\\[\\/ARK\\]\\]/g', replace: '🐾 已附遊戲狀態', enabled: true },
-  { id: 'ark-tail', name: '藏起面板提醒句', find: '/（以上是面板狀態[\\s\\S]*?）/g', replace: '', enabled: true }
+  { id: 'ark-tail', name: '藏起面板提醒句', find: '/（以上是面板狀態[\\s\\S]*?）/g', replace: '', enabled: true },
+  { id: 'ark-aff', name: '藏起好感回報（字留著給面板讀）', find: '/(〔好感[:：][^〔〕<>&]{1,12}〕)/g', replace: '<span style="font-size:0">$1</span>', enabled: true }
 ];
 var out = path.join(root, 'loader/rules.json');
 fs.writeFileSync(out, JSON.stringify(rules, null, 2));

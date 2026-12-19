@@ -19,5 +19,12 @@
     "find": "/（以上是面板狀態[\\s\\S]*?）/g",
     "replace": "",
     "enabled": true
+  },
+  {
+    "id": "ark-aff",
+    "name": "藏起好感回報（字留著給面板讀）",
+    "find": "/(〔好感[:：][^〔〕<>&]{1,12}〕)/g",
+    "replace": "<span style=\"font-size:0\">$1</span>",
+    "enabled": true
   }
 ]

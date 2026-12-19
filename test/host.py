@@ -38,13 +38,15 @@ with sync_playwright() as p:
     sent = pg.evaluate('window.SENT')
     check('送出一則', len(sent) == 1)
     print('   ', sent[0][:160].replace('\n',' | '))
-    check('含交談與狀態區塊（狀態在前、行動在後、帶名字性別）', '"name":"莉茵","sex":"女"' in sent[0] and sent[0].rstrip().endswith('【交談：溫禾】妳還好嗎？') and sent[0].startswith('[[ARK]]') and '[[ARK]]' in sent[0] and '"area":"方舟學院"' in sent[0])
+    check('含交談與狀態區塊（狀態在前、行動在後、帶名字性別）', '"name":"莉茵","sex":"女"' in sent[0] and sent[0].rstrip().endswith('【交談：溫禾】妳還好嗎？') and sent[0].startswith('[[ARK]]') and '[[ARK]]' in sent[0] and '"where":"方舟學院"' in sent[0])
+    check('第一則帶破殼劇情、底線與好感回報格式', '【劇情】入學當晚，學院的孵化廊' in sent[0] and '獸形時不會說人話' in sent[0] and '〔好感:牠的名字＋〕' in sent[0])
     check('劇情頁讀到 AI 回覆', fr.locator('.st-a').count() >= 1 and '伊蘿絲' in fr.locator('#storyList').inner_text())
     pg.screenshot(path=os.path.join(outd, 'm5_story.png'))
     # 選項鈕
     fr.locator('.st-btn').nth(0).click(); pg.wait_for_timeout(2500)
     sent = pg.evaluate('window.SENT')
     check('AI 選項鈕送出（數字選項轉按鈕）', len(sent) == 2 and sent[1].rstrip().endswith('坐到她身邊'))
+    check('破殼之後接著送宿舍的第一夜', '宿舍小院' in sent[1] and '祁朔' in sent[1])
     # 劇情節點：進迷霧森林
     fr.locator('#btnStoryClose').click()
     f.evaluate("()=>{FP.E.enterDoor('mist');}"); pg.wait_for_timeout(300)

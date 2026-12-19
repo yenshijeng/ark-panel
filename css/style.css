@@ -677,3 +677,7 @@ body.wide #skills .skill .ico .icn { width: 32px; height: 32px; }
 .codex { display: flex; flex-wrap: wrap; gap: 5px; }
 .codex .cx { border: 1px solid #444; border-radius: 4px; padding: 2px 6px; font-size: 12px; }
 .codex .cx.wild { border-color: #6a9a5a; } .codex .cx.boss { border-color: #c2552a; } .codex .cx.unseen { opacity: .4; }
+/* ark M5：創角 */
+#idForm .id-h { margin-top: 8px; font-weight: bold; opacity: .85; border-bottom: 1px solid #444; }
+#idForm select, #idForm input[type=number] { margin-left: 4px; }
+#idJobTxt { margin-left: 6px; }

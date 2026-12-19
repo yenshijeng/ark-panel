@@ -777,6 +777,7 @@
     $('btnPick').classList.toggle('lit', E.itemsAt(p.x, p.y).some(f => f.kind === 'gear'));
     $('btnTown').innerHTML = `回城<small>${E.matCount('scroll_tp')}</small>`;
     $('btnTown').disabled = E.inCamp();
+    if (FP.CONFIG.game === 'ark') $('btnTown').classList.add('hidden');
     if (FP.Bridge.on) renderStory();
     $('btnBag').classList.toggle('dot', p.attrPts > 0);
     $('btnSkills').classList.toggle('dot', p.skillPts > 0);
@@ -803,7 +804,7 @@
       b.className = 'classcard';
       const ccp = FP.img(`hero_${id}_${c.defSex === '女' ? 'f' : 'm'}_0`);
       b.innerHTML = `<div class="cc-ico${ccp ? ' cc-pic' : ''}">${ccp ? `<img src="${ccp}" alt="" onerror="this.parentNode.classList.remove('cc-pic');this.parentNode.textContent='${c.ch}'">` : c.ch}</div><div class="cc-name">${c.name}</div><div class="cc-desc">${esc(c.desc)}</div>` +
-        `<div class="cc-stat">力量 ${c.base.str}　敏捷 ${c.base.dex}　體魄 ${c.base.vit}　靈力 ${c.base.ene}</div><div class="cc-tree">技能：${tr}</div>`;
+        (FP.CONFIG.game === 'ark' ? `<div class="cc-tree">天賦：${D.TREES['sp_' + id].skills.map(k => D.SKILLS[k].name).join('、')}</div>` : `<div class="cc-stat">力量 ${c.base.str}　敏捷 ${c.base.dex}　體魄 ${c.base.vit}　靈力 ${c.base.ene}</div><div class="cc-tree">技能：${tr}</div>`);
       b.onclick = () => {
         pickCls = id;
         box.querySelectorAll('.classcard').forEach(x => x.classList.toggle('on', x === b));
@@ -812,12 +813,20 @@
           nm.value = c.defName;
           const r = document.querySelector(`input[name="idSex"][value="${c.defSex}"]`); if (r) r.checked = true;
         }
+        const bn = $('idBeast');
+        if (bn && (!bn.value || Object.values(D.CLASSES).some(k => k.beastName === bn.value))) { bn.value = c.beastName || c.name; const r2 = document.querySelector(`input[name="idBSex"][value="${c.defSex}"]`); if (r2) r2.checked = true; }
         $('idForm').classList.remove('hidden');
         $('idForm').scrollIntoView({ block: 'nearest' });
       };
       box.appendChild(b);
     }
     pickCls = null; $('idForm').classList.add('hidden'); $('idName').value = '';
+    if (FP.CONFIG.game === 'ark') {
+      document.querySelector('#classModal .sheet-head b').textContent = '孵化廊：哪一顆蛋回應了你？';
+      $('btnStartGame').textContent = '伸出手，締結契約';
+      if ($('idBeast')) $('idBeast').value = '';
+      $('idJob').onchange = () => $('idJobTxt').classList.toggle('hidden', $('idJob').value !== '');
+    } else document.querySelectorAll('#idForm .ark-only').forEach(x => x.classList.add('hidden'));
     // 有分性別預設名的職業（獵人：凱恩／希爾妲）：換性別時，名字還是預設的就跟著換
     document.querySelectorAll('input[name="idSex"]').forEach(r => r.onchange = () => {
       const c = pickCls && D.CLASSES[pickCls], nm = $('idName');
@@ -827,6 +836,11 @@
       if (!pickCls) return;
       const sexEl = document.querySelector('input[name="idSex"]:checked');
       const who = { name: $('idName').value.trim() || D.CLASSES[pickCls].defName, sex: sexEl ? sexEl.value : '男', look: $('idLook').value.trim() };
+      if (FP.CONFIG.game === 'ark') {
+        const bs = document.querySelector('input[name="idBSex"]:checked');
+        Object.assign(who, { age: Math.max(20, Math.min(60, parseInt($('idAge').value, 10) || 20)), job: ($('idJob').value || $('idJobTxt').value.trim() || '大學生'),
+          beast: $('idBeast').value.trim() || D.CLASSES[pickCls].beastName, bsex: bs ? bs.value : D.CLASSES[pickCls].defSex });
+      }
       $('classModal').classList.add('hidden'); start(Date.now(), pickCls, who);
     };
     $('classModal').classList.remove('hidden');
@@ -1180,13 +1194,15 @@
     return '';
   }
 
+  const stripAi = t => String(t || '').replace(/〔好感[:：][^〔〕]{0,12}〕/g, '').trim();
   function renderStory(force) {
     const Bd = FP.Bridge, S = E.state();
     // 頂欄徽章
     const n = S ? E.beats().length : 0;
     $('beatN').textContent = n ? ' ' + n : '';
     $('btnStory').classList.toggle('pulse', n > 0);
-    $('arriveHint').classList.toggle('hidden', !(S && Bd.on && E.beats().some(b => b.k === 'arrive')));
+    $('arriveHint').classList.toggle('hidden', !(S && Bd.on && E.beats().some(b => b.k === 'arrive' || b.k === 'hatch' || b.k === 'firstNight')));
+    if (FP.CONFIG.game === 'ark' && S) $('arriveHint').textContent = E.beats().some(b => b.k === 'hatch') ? '← 蛋要破了，按這裡看第一場戲' : '← 學姊在等你，按這裡看宿舍的第一夜';
     $('aiNote').textContent = Bd.busy ? '⏳ AI 回覆中' : '';
     if ($('storyModal').classList.contains('hidden')) return;
     const sig = JSON.stringify(Bd.items) + Bd.busy + Bd.note + n + (storyNpc ? storyNpc.name : '');
@@ -1214,8 +1230,9 @@
           d.appendChild(bt); continue;
         }
         if (b.k === 'col') { d.insertAdjacentHTML('beforeend', `<details class="st-col"><summary>${esc(b.h || '狀態')}</summary><div>${esc(b.t).replace(/\n/g, '<br>')}</div></details>`); continue; }
-        const av = b.k === 'd' ? picTag(whoFile(b.t), 'st-av') : '';
-        d.insertAdjacentHTML('beforeend', `<p class="st-${b.k}${av ? ' has-av' : ''}">${av}${esc(b.t).replace(/\n/g, '<br>')}</p>`);
+        const bt0 = stripAi(b.t); if (!bt0) continue;
+        const av = b.k === 'd' ? picTag(whoFile(bt0), 'st-av') : '';
+        d.insertAdjacentHTML('beforeend', `<p class="st-${b.k}${av ? ' has-av' : ''}">${av}${esc(bt0).replace(/\n/g, '<br>')}</p>`);
       }
       box.appendChild(d);
     }
