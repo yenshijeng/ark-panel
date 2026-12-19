@@ -531,8 +531,8 @@
     // 地面效果（火牆、隕火警示）
     const g = $('ground'); g.innerHTML = '';
     for (const gd of lv.ground) if (lv.seen[gd.x + gd.y * lv.w]) {
-      const d = document.createElement('div'); d.className = 'gfx firewall'; d.style.transform = pos(gd.x, gd.y);
-      d.innerHTML = '<span>🔥</span>'; g.appendChild(d);
+      const d = document.createElement('div'); d.className = 'gfx ' + (gd.kind === 'tide' ? 'tide' : 'firewall'); d.style.transform = pos(gd.x, gd.y);
+      d.innerHTML = gd.kind === 'tide' ? '<span>🌊</span>' : '<span>🔥</span>'; g.appendChild(d);
     }
     for (const c of lv.corpses || []) {
       if (!lv.vis[c.x + c.y * lv.w]) continue;

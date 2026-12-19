@@ -247,7 +247,7 @@
     const a = lv.area, floors = [];
     const safe = a.safe || 7;
     for (let i = 0; i < lv.w * lv.h; i++) if (lv.map[i] === T.FLOOR && lv.dist[i] > safe) floors.push(i);
-    const total = Math.floor(floors.length / (a.type === 'field' ? 45 : 32) * (a.dens || 1));
+    const total = a.monsters.length ? Math.floor(floors.length / (a.type === 'field' ? 45 : 32) * (a.dens || 1)) : 0;
     let placed = 0, guard = 0, firstDone = false;
     while (placed < total && guard++ < 400) {
       const pool = a.id === 'city' && S.flags.c4_burn ? a.monsters.filter(t => t !== 'addict') : a.monsters;   // 燒掉倉庫：下城區少了成癮者
@@ -426,6 +426,7 @@
   E.itemsAt = (x, y) => S.lv.items.filter(f => f.x === x && f.y === y);
 
   function enterLevel(id, where) {
+    if (S.arena && S.arena.active && id !== 'arena') arenaLose('棄權');
     hunterLeave(S.lv);
     S.lv = getLevel(id);
     const lv = S.lv;
@@ -441,6 +442,7 @@
     for (const a of S.allies) placeAlly(a);
     S.p.deep = Math.max(S.p.deep || 1, lv.area.mlvl);
     S.p.inTown = lv.area.type === 'camp';
+    if (FP.CONFIG.game === 'ark') placeWick(lv);
     wardenify(lv);
     if (S.p.inTown) reviveBench();
     if (S.p.inTown) { lv.seen.fill(1); refreshShop(); refreshBlack(); checkCarry(); if (lv.campId === 'oasis') { giveCure(); mineIncome(); } }
@@ -556,7 +558,8 @@
     if (!opt.noLunge) fx({ k: 'lunge', who: 'p', dx: sgn(m.x - S.p.x), dy: sgn(m.y - S.p.y), delay: d0 });
     const def = 5 + m.mlvl * 6;
     const chance = hitChance(S.st.arTotal + (opt.arBonus || 0), def, S.p.lvl, m.mlvl);
-    if (R()() * 100 >= chance) { log(`你的攻擊被 ${m.name} 閃過了。`, 'miss'); fx({ k: 'float', x: m.x, y: m.y, t: '閃避', c: 'miss', delay: d0 }); return false; }
+    const dodge = (D.MONSTERS[m.type] || {}).dodge || 0;
+    if (R()() * 100 >= chance || (dodge && R()() < dodge)) { log(`你的攻擊被 ${m.name} 閃過了。`, 'miss'); fx({ k: 'float', x: m.x, y: m.y, t: '閃避', c: 'miss', delay: d0 }); return false; }
     const st = S.st;
     let phys = Math.max(1, Math.round(R().int(st.dmin, st.dmax) * st.mult * mult));
     const el = k => st[k] > 0 ? R().int(Math.ceil(st[k] / 2), st[k]) : 0;
@@ -619,7 +622,7 @@
     gainXp(m.xp);
     for (const a of S.allies) mercGainXp(a, Math.round(m.xp * 0.7));
     dropLoot(m.x, m.y, m.mlvl, m.boss, m);
-    if (FP.CONFIG.game === 'ark') { dropCore(m); S.p.usedM = true; if (m.boss && S.p.kind === 'beast') addAff(S.p, D.AFF.boss); }
+    if (FP.CONFIG.game === 'ark') { arkKill(m); dropCore(m); S.p.usedM = true; if (m.boss && S.p.kind === 'beast') addAff(S.p, D.AFF.boss); }
     if (m.elite) dropLoot(m.x, m.y, m.mlvl, false, m, 3);
     const md = D.MONSTERS[m.type];
     if (md.deathLog) md.deathLog.forEach(t => log(t, 'boss'));
@@ -763,6 +766,7 @@
         return;
       }
     }
+    if (FP.CONFIG.game === 'ark' && arkAct(m, p, c)) return;
     if (m.type === 'abbess' && abbessAct(m, p, c)) return;
     if (m.type === 'thirster' && thirsterAct(m, p, c)) return;
     if (m.type === 'regent' && regentAct(m, p, c)) return;
@@ -1291,6 +1295,7 @@
     }
     // 地面火焰
     for (const g of lv.ground) {
+      if (g.kind === 'tide') { if (S.p.x === g.x && S.p.y === g.y) S.p.status.slow = Math.max(S.p.status.slow || 0, 2); g.t--; continue; }
       const m = monAt(lv, g.x, g.y);
       if (m) damageMon(m, R().int(g.lo, g.hi), { c: 'fire', quiet: true });
       g.t--;
@@ -1457,6 +1462,7 @@
     if (c.start[1]) S.p.equip.armor = makeItem(c.start[1], 1, 'normal');
     Object.assign(S.p, { uid: uid++, kind: 'beast', faction: 'player', ctrl: 'player', playable: true, name: (who && who.beast) || c.beastName || c.name, ch: c.ch, bsex: (who && who.bsex) || c.defSex, honmei: true });
     S.ext = { clv: 1, cx: 0, pend: null };
+    arkWps();
     S.p.corr = CG.blank();
     ensureBeast(S.p);
     S.p.bag.push(mat('scroll_id', 2));
@@ -1537,6 +1543,7 @@
     for (const r of S.roster) if (r.mid) mercRecalc(r);
     S.turn = d.turn; S.gold = d.gold; S.savedAt = d.at || 0; uid = d.uid; S.p = d.p; S.log = d.log || []; S.logSeq = 1; S.dead = !!d.dead;
     for (const id in d.levels) {
+      if (!D.AREAS[id]) continue;   // 舊版本的區域已經拿掉
       const ld = d.levels[id], lv = buildLevel(id);
       for (let i = 0; i < lv.seen.length; i++) lv.seen[i] = ld.seen.charCodeAt(i) === 49 ? 1 : 0;
       lv.mons = ld.mons.map(migrateMon); lv.items = ld.items; lv.ground = ld.ground || []; lv.pend = ld.pend || []; lv.shrine = ld.shrine || null; if (ld.event) lv.event = ld.event; lv.mpend = ld.mpend || []; lv.hazard = ld.hazard || []; lv.corpses = ld.corpses || []; lv.traps = ld.traps || []; lv.rain = ld.rain || [];
@@ -1546,7 +1553,8 @@
     S.flags = d.flags || {}; S.wps = d.wps || ['camp']; S.portal = d.portal || null; S.vassals = d.vassals || []; S.beats = d.beats || []; S.bounty = d.bounty || 0;
     { const h = d.hunt || {}; S.huntLeft = h.left || []; S.huntDead = h.dead || []; S.huntSeen = h.seen || []; S.hunterCd = h.cd || 0; }
     if (!S.wps.includes('camp')) S.wps.unshift('camp');
-    S.lv = S.levels[d.cur];
+    S.lv = S.levels[d.cur] || getLevel('camp');
+    if (FP.CONFIG.game === 'ark') arkWps();
     if (!S.p.corr) S.p.corr = CG.blank();
     if (!S.p.uid) Object.assign(S.p, { uid: uid++, kind: 'player', faction: 'player', ctrl: 'player', playable: true,
       name: D.CLASSES[S.p.cls].name, ch: D.CLASSES[S.p.cls].ch });
@@ -1843,6 +1851,7 @@
     S.wpOpen = false;
     if (pendLock()) return false;
     if (!S.wps.includes(id) || id === S.lv.id) return false;
+    if (id === 'arena' && FP.CONFIG.game === 'ark') return E.enterArena();
     if (id === 'city' && E.citySealed()) { log('🎯 下城區的傳送點被城衛封住了。重金懸賞在身，只能從枯運河走進城。', 'warn'); return false; }
     enterLevel(id, 'wp');
     log(`✴ 傳送點的光把你送到了${S.lv.area.name}。`, 'sys');
@@ -2717,7 +2726,8 @@
     if (!m) { log('身邊沒有可以締約的幼體（要相鄰，生命在三成以下）。', 'warn'); return false; }
     if (R()() < E.captureChance(m)) {
       S.lv.mons = S.lv.mons.filter(x => x !== m);
-      const u = makeBeast(m.wild, { born: S.lv.area.elem || null });
+      const md = D.MONSTERS[m.type] || {};
+      const u = makeBeast(m.wild, { born: md.born || null, name: md.bname || null });
       fx({ k: 'float', x: m.x, y: m.y, t: '締約！', c: 'heal' });
       if (E.beasts().length < FP.CONFIG.party.rosterMax) { S.roster.push(u); log(`🤝 締約成功！${u.name}（${D.CLASSES[u.cls].name}）成了你的契約獸。`, 'lvl'); }
       else { S.ext.pend = u; log(`🤝 締約成功！但契約位滿了。${u.name}先跟你回學院，回去之後要決定放生誰。`, 'lvl'); }
@@ -2757,6 +2767,7 @@
     u.rage = u.rage || RG.blank();
     if (u.aff == null) u.aff = u.honmei ? D.AFF.honmei : D.AFF.start;
     if (u.charm == null) u.charm = 0;
+    if (u.born && !u.bornDone) { u.bc[u.born] = (u.bc[u.born] || 0) + 1; u.cores++; u.bornDone = true; }   // 出生系：當作吃過 1 顆
     return u;
   }
   // 契約獸能學哪些樹
@@ -2825,8 +2836,9 @@
     return D.BRANCH_IDS[h % D.BRANCH_IDS.length];
   }
   function dropCore(m) {
-    if (!D.CORE || m.wild || m.summoned || m.faction !== 'enemy') return;
-    const n = m.boss ? D.CORE.bossN : (R()() < D.CORE.drop * (m.elite ? 2 : 1) ? 1 : 0);
+    const a = S.lv.area;
+    if (!D.CORE || m.wild || m.summoned || m.rival || m.faction !== 'enemy' || a.noCore) return;
+    const n = m.boss ? D.CORE.bossN : (R()() < (a.coreDrop != null ? a.coreDrop : D.CORE.drop) * (m.elite ? 2 : 1) ? 1 : 0);
     for (let i = 0; i < n; i++) placeItem(m.x, m.y, { kind: 'mat', item: mat('core_' + coreBranch(m) + '_' + coreTier(m.mlvl + (m.boss ? 2 : 0))) });
   }
   E._dropCore = dropCore;
@@ -2979,7 +2991,178 @@
     };
   }
 
+  // ======================================================================
+  // ark M3：世界與怪物（新怪物能力、出生系、輔助素材、鬥技場）
+  // ======================================================================
+  // 開發用：M4 的「探索之門」做好之前，所有世界入口都先放進傳送點
+  const ARK_ENTRIES = () => Object.keys(D.AREAS).filter(id => D.AREAS[id].wp && D.AREAS[id].type !== 'camp');
+  function arkWps() { if (FP.CONFIG.game !== 'ark') return; for (const id of ARK_ENTRIES()) if (!S.wps.includes(id)) S.wps.push(id); S.wps = S.wps.filter(id => D.AREAS[id]); }
+  E._arkWps = arkWps;
+  const MD = m => D.MONSTERS[m.type] || {};
+  function freeNear(x, y, r) {
+    const out = [];
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      const nx = x + dx, ny = y + dy;
+      if ((dx || dy) && passable(S.lv, nx, ny) && !monAt(S.lv, nx, ny) && !unitAt(nx, ny)) out.push([nx, ny]);
+    }
+    return out;
+  }
+  function spawnAt(type, mlvl, x, y, o) {
+    const m = makeMonster(type, mlvl, x, y, R());
+    m.awake = true; Object.assign(m, o || {});
+    S.lv.mons.push(m); return m;
+  }
+  // 新怪物能力；回傳 true＝這回合用掉了
+  function arkAct(m, p, c) {
+    const md = MD(m), lv = S.lv;
+    if (m.rival && rivalAct(m)) return true;
+    if (md.summon && c <= 8 && (m.cd.sum || 0) <= S.turn) {
+      const sm = md.summon, alive = lv.mons.filter(o => o.summonOf === m.uid && o.hp > 0).length;
+      m.cd.sum = S.turn + sm.every;
+      if (alive < sm.max) {
+        const spots = freeNear(m.x, m.y, 2);
+        for (let i = 0; i < Math.min(sm.n, sm.max - alive) && spots.length; i++) {
+          const s = spots.splice(R().int(0, spots.length - 1), 1)[0];
+          spawnAt(sm.type, m.mlvl, s[0], s[1], { summoned: true, summonOf: m.uid });
+        }
+        log(sm.line, 'warn'); return true;
+      }
+    }
+    if (md.roarEvery && c <= 2 && isPlayer(p) && (m.cd.roar || 0) <= S.turn) {
+      m.cd.roar = S.turn + md.roarEvery;
+      p.status.stuck = 1; fx({ k: 'shake' }); fx({ k: 'float', x: p.x, y: p.y, t: '震懾', c: 'in' });
+      log(`${m.name} 仰頭怒吼——${p.name}被震得一時動不了。`, 'hurt'); return true;
+    }
+    if (md.tide && c <= 6 && (m.cd.tide || 0) <= S.turn) {
+      m.cd.tide = S.turn + md.tide.every;
+      const cells = [];
+      for (let dy = -md.tide.r; dy <= md.tide.r; dy++) for (let dx = -md.tide.r; dx <= md.tide.r; dx++) {
+        const x = p.x + dx, y = p.y + dy;
+        if (!passable(lv, x, y)) continue;
+        lv.ground = lv.ground.filter(g => !(g.x === x && g.y === y)); lv.ground.push({ x, y, kind: 'tide', t: md.tide.turns }); cells.push([x, y]);
+      }
+      fx({ k: 'area', cells, c: 'cold' });
+      log(`${m.name} 揮手，海水從地板縫裡湧上來，淹過了腳踝。`, 'warn'); return true;
+    }
+    if (md.leap && c >= 2 && c <= md.leap.range && (m.cd.leap || 0) <= S.turn && los(lv, m.x, m.y, p.x, p.y)) {
+      const spots = DIR8.map(([dx, dy]) => [p.x + dx, p.y + dy]).filter(([x, y]) => passable(lv, x, y) && !monAt(lv, x, y) && !unitAt(x, y))
+        .sort((a, b) => cheb(a[0], a[1], m.x, m.y) - cheb(b[0], b[1], m.x, m.y));
+      if (spots.length) {
+        m.cd.leap = S.turn + md.leap.every;
+        fx({ k: 'trail', cells: [[m.x, m.y]], c: 'phys', ch: m.ch });
+        m.x = spots[0][0]; m.y = spots[0][1];
+        if (md.leap.grab && isPlayer(p)) { p.status.stuck = 1; log(`${m.name} 撲上來黏在${p.name}臉上！下一步得先把牠扯下來。`, 'hurt'); }
+        else log(`${m.name} 一躍撲了過來！`, 'warn');
+        const d0 = m.dmin, d1 = m.dmax, k = md.leap.mult || 1;
+        m.dmin = Math.round(d0 * k); m.dmax = Math.round(d1 * k);
+        monAttack(m, false, p);
+        m.dmin = d0; m.dmax = d1;
+        return true;
+      }
+    }
+    return false;
+  }
+  E._arkAct = arkAct; E._attackMon = attackMon; E._getLevel = getLevel;
+  // 被殺：孵化、輔助素材、鬥技場
+  function arkKill(m) {
+    const md = MD(m), lv = S.lv, a = lv.area;
+    if (md.hatch) {
+      const spots = freeNear(m.x, m.y, 1);
+      for (let i = 0; i < md.hatch.n && spots.length; i++) { const s = spots.shift(); spawnAt(md.hatch.type, m.mlvl, s[0], s[1], { summoned: true }); }
+      log(`裂開的硬殼裡爬出了 ${Math.min(md.hatch.n, spots.length + md.hatch.n)} 隻${D.MONSTERS[md.hatch.type].name}！`, 'warn');
+    }
+    if (a.matDrop && !m.summoned && !m.rival && R()() < a.matDrop.chance) placeItem(m.x, m.y, { kind: 'mat', item: mat(a.matDrop.id) });
+    if (m.rival) rivalDown(m);
+  }
+  // 魂燈芯：有魂核待救（M4）時，廢棄醫院地城最深處會亮著一盞燈
+  E.soulPending = () => !!(S.ext && S.ext.souls && S.ext.souls.length);
+  function placeWick(lv) {
+    if (!lv.area.wick || !E.soulPending() || lv.items.some(f => f.item && f.item.id === 'wick')) return;
+    let bi = -1, bd = -1;
+    for (let i = 0; i < lv.w * lv.h; i++) if (lv.map[i] === T.FLOOR && lv.dist[i] > bd) { bd = lv.dist[i]; bi = i; }
+    if (bi >= 0) placeItem(bi % lv.w, (bi / lv.w) | 0, { kind: 'mat', item: mat('wick') });
+  }
+
+  // ---- 鬥技場（試煉 3）：同學的獸隊 3 隻、一次上場 1 隻 ----
+  const ARENA_STYLE = { rush: '搶攻', careful: '謹慎', control: '控場' };
+  E.arena = () => S.arena || null;
+  E.enterArena = function () {
+    if (!E.inCamp()) { log('鬥技場要從學院報名進場。', 'warn'); return false; }
+    if (pendLock()) return false;
+    S.arena = { bout: 0, res: [], team: [], active: true };
+    delete S.levels.arena;
+    enterLevel('arena', 'wp');
+    arenaBout();
+    save(); return true;
+  };
+  function farSpot() {
+    const lv = S.lv; let best = null, bd = -1;
+    for (let i = 0; i < lv.w * lv.h; i++) {
+      if (lv.map[i] !== T.FLOOR) continue;
+      const x = i % lv.w, y = (i / lv.w) | 0;
+      if (monAt(lv, x, y) || unitAt(x, y)) continue;
+      const d = cheb(x, y, S.p.x, S.p.y);
+      if (d > bd && d <= 10) { bd = d; best = [x, y]; }
+    }
+    return best || [S.p.x + 3, S.p.y];
+  }
+  function arenaBout() {
+    const A = S.arena, B = D.ARENA.bouts[A.bout], lvl = Math.max(1, S.ext.clv + B.lvl);
+    S.lv.mons = [];
+    A.team = B.team.map(([sp, nm]) => {
+      const m = makeMonster('rb_' + sp, lvl, 0, 0, R());
+      m.name = `${B.name}的${nm}`; m.rival = B.id; m.style = B.style; m.awake = true; m.sp = sp;
+      if (B.style === 'control') m.chill = true;
+      return m;
+    });
+    const s = farSpot(), m = A.team[0]; m.x = s[0]; m.y = s[1]; S.lv.mons.push(m);
+    log(`⚔ 鬥技場第 ${A.bout + 1} 場：對手 ${B.name}（${ARENA_STYLE[B.style]}）。`, 'boss');
+    log(B.intro, 'boss');
+    beat({ k: 'arena', foe: B.name, bout: A.bout + 1, style: ARENA_STYLE[B.style], team: B.team.map(t => `${t[1]}（${D.CLASSES[t[0]].name}）`).join('、') });
+  }
+  function rivalNext(except) { return S.arena.team.find(t => !t.downed && t !== except && !S.lv.mons.includes(t)); }
+  function rivalAct(m) {
+    if (m.style !== 'careful' || m.swapped || m.hp >= m.maxhp * 0.4) return false;
+    const nx = rivalNext(m); if (!nx) return false;
+    m.swapped = true;
+    S.lv.mons = S.lv.mons.filter(o => o !== m);
+    nx.x = m.x; nx.y = m.y; S.lv.mons.push(nx);
+    log(`${D.ARENA.bouts[S.arena.bout].name}收回了${m.name.split('的').pop()}，換上${nx.name.split('的').pop()}。`, 'warn');
+    return true;
+  }
+  function rivalDown(m) {
+    const A = S.arena; if (!A || !A.active) return;
+    const B = D.ARENA.bouts[A.bout];
+    m.downed = true;
+    const nx = rivalNext(m);
+    if (nx) {
+      const s = freeNear(m.x, m.y, 1)[0] || farSpot(); nx.x = s[0]; nx.y = s[1]; S.lv.mons.push(nx);
+      log(`${B.name}換上了${nx.name.split('的').pop()}（${D.CLASSES[nx.sp].name}）。`, 'warn'); return;
+    }
+    A.res.push(true);
+    log(`🏆 你贏了 ${B.name}！`, 'lvl');
+    beat({ k: 'arena', foe: B.name, bout: A.bout + 1, win: true });
+    A.bout++;
+    if (A.bout < D.ARENA.bouts.length) {
+      for (const u of E.beasts()) { const mx = u === S.p ? S.st.maxhp : E.beastMax(u).hp; if (!u.down) u.hp = Math.min(mx, u.hp + Math.round(mx * D.ARENA.heal)); }
+      log(`場邊的學生會幹事替你的獸簡單包紮（生命 +${Math.round(D.ARENA.heal * 100)}%）。下一場馬上開始。`, 'sys');
+      arenaBout();
+    } else {
+      A.active = false; S.flags.arena_y1 = true;
+      log('🏆 第一學年鬥技場全勝！看台上安靜了一秒，然後爆出歡呼。從場邊的樓梯可以回學院。', 'lvl');
+      beat({ k: 'arena', champ: true });
+    }
+  }
+  function arenaLose(why) {
+    const A = S.arena; if (!A || !A.active) return;
+    const B = D.ARENA.bouts[A.bout];
+    A.res.push(false); A.active = false;
+    beat({ k: 'arena', foe: B.name, bout: A.bout + 1, win: false, why });
+  }
+  E._arenaLose = arenaLose;
+
   E.respawn = function () {
+    if (S.arena && S.arena.active) arenaLose('倒下');
     const lost = Math.floor(S.gold * 0.1);
     beat({ k: 'death', area: S.lv.area.name, by: S.lastHit || '' });
     S.gold -= lost; S.dead = false;

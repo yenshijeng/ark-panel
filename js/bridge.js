@@ -19,6 +19,9 @@
   // 劇情節點 → 給 AI 看的一行字
   B.beatLine = function (b) {
     switch (b.k) {
+      case 'arena': return b.champ ? '【劇情】主角在第一學年的鬥技場三戰全勝。請演出看台與學生會的反應，祁朔的不甘心，以及主角的契約獸。'
+        : b.win === undefined ? `【劇情】鬥技場第 ${b.bout} 場開始，對手是同學${b.foe}（打法：${b.style}；獸隊：${b.team}）。請演出入場與對手的一句話，不描寫勝負。`
+        : b.win ? `【劇情】主角在鬥技場第 ${b.bout} 場贏了${b.foe}。請演出${b.foe}輸了之後的反應。` : `【劇情】主角在鬥技場第 ${b.bout} 場輸給了${b.foe}（${b.why || '倒下'}）。請演出輸了之後的場面，不替主角下結論。`;
       case 'area': return `【劇情】第一次踏入${b.area}。` + (b.see ? `主角會看見：${b.see}（只描寫看見，不替主角下結論）。` : '');
       case 'event': return b.choice ? `【抉擇】${b.title}：主角已經選了「${b.pick}」。請直接演出主角這麼做的當下與結果，不要再讓主角選一次。` : `【劇情】${b.title}（${b.area}）。`;
       case 'boss': return `【劇情】${b.name}倒下了（${b.area}）。` + (b.see ? `這一幕要寫出：${b.see}。` : '');
@@ -36,6 +39,7 @@
   };
   B.beatShort = function (b) {
     switch (b.k) {
+      case 'arena': return b.champ ? '鬥技場全勝' : b.win === undefined ? '鬥技場對' + b.foe : (b.win ? '贏了' : '輸給') + b.foe;
       case 'area': return '踏入' + b.area;
       case 'event': return (b.choice ? '抉擇：' : '') + b.title.replace(/^抉擇.　/, '');
       case 'boss': return b.name + '倒下';

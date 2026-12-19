@@ -12,71 +12,78 @@
   // dens：怪物密度倍率；safe：入口附近幾格內不放怪；firstElite：第一群必定精英；elite：精英出現率（預設 D.ELITE.chance）
   // event／eventAt：事件點（D.EVENTS）；eventAt 是離入口的距離比例，或 'last'（地城最後一個房間）
   D.AREAS = {
-    camp:    { id: 'camp',    name: '灰燼哨站',     type: 'camp',    w: 24, h: 18, mlvl: 0,
-               monsters: [], down: 'mist', camp: 'ash', wp: true },
-    // ark M1：迷霧森林（教學、收服）。暫時接在營地與荒原之間
-    mist:    { id: 'mist',    name: '迷霧森林',     type: 'field',   style: 'wild',  w: 36, h: 28, mlvl: 1,
-               monsters: ['wildFox', 'wildCat', 'wildRabbit', 'wildDog', 'imp'], up: 'camp', next: 'wild1', wp: true },
-    wild1:   { id: 'wild1',   name: '荒原',         type: 'field',   style: 'wild',  w: 40, h: 30, mlvl: 1,
-               monsters: ['imp', 'skel', 'zombie'], up: 'camp', side: 'crypt1', next: 'swamp', wp: true,
-               event: 'note_scout', eventAt: 0.4 },
-    crypt1:  { id: 'crypt1',  name: '墓窖 第1層',   type: 'dungeon', style: 'crypt', w: 32, h: 24, mlvl: 2,
-               monsters: ['skel', 'archer', 'zombie', 'imp'], up: 'wild1', down: 'crypt2', wp: true },
-    crypt2:  { id: 'crypt2',  name: '墓窖 第2層',   type: 'dungeon', style: 'crypt', w: 32, h: 24, mlvl: 3,
-               monsters: ['skel', 'archer', 'zombie'], up: 'crypt1', boss: 'keeper' },
-    swamp:   { id: 'swamp',   name: '黑沼',         type: 'field',   style: 'swamp', w: 42, h: 32, mlvl: 3, dens: 1.1, safe: 10,
-               monsters: ['leech', 'toad', 'tentacle', 'zombie'], up: 'wild1', next: 'village', wp: true,
-               gen: { wall: 0.40, water: 0.46 }, firstElite: true, event: 'note_swamp', eventAt: 0.6 },
-    village: { id: 'village', name: '焚毀的鹿角村', see: '廢墟裡一枚燒焦的哨站部隊徽記，和幾個空了的火油桶', type: 'field',   style: 'ruin',  w: 42, h: 32, mlvl: 4, dens: 1.3, safe: 10,
-               monsters: ['imp', 'charred', 'charred', 'skel'], up: 'swamp', side: 'sewer1', next: 'yard', wp: true,
-               gen: { wall: 0.36 }, event: 'c1', eventAt: 0.65 },
-    sewer1:  { id: 'sewer1',  name: '地下水道 第1層', type: 'dungeon', style: 'sewer', w: 38, h: 28, mlvl: 4, dens: 1.6,
-               monsters: ['leech', 'halfFallen', 'toad'], up: 'village', down: 'sewer2', wp: true },
-    sewer2:  { id: 'sewer2',  name: '地下水道 第2層', type: 'dungeon', style: 'sewer', w: 38, h: 28, mlvl: 5, dens: 1.6,
-               monsters: ['leech', 'halfFallen', 'halfFallen'], up: 'sewer1', event: 'c2', eventAt: 'last' },
-    yard:    { id: 'yard',    name: '修道院外庭',   type: 'dungeon', style: 'yard',  w: 44, h: 32, mlvl: 5, dens: 2.2,
-               monsters: ['monk', 'monk', 'bellPriest', 'imp'], up: 'village', down: 'abbey1', wp: true,
-               elite: 0.35, event: 'note_bell', eventAt: 0.7 },
-    abbey1:  { id: 'abbey1',  name: '修道院地下 第1層', type: 'dungeon', style: 'abbey', w: 40, h: 30, mlvl: 6, dens: 1.8,
-               monsters: ['nunGhost', 'monk', 'halfFallen'], up: 'yard', down: 'abbey2', wp: true },
-    abbey2:  { id: 'abbey2',  name: '修道院地下 第2層', type: 'dungeon', style: 'abbey', w: 40, h: 30, mlvl: 6, dens: 1.8,
-               monsters: ['nunGhost', 'monk', 'bellPriest'], up: 'abbey1', down: 'abbey3', wp: true },
-    abbey3:  { id: 'abbey3',  name: '修道院地下 第3層', type: 'dungeon', style: 'abbey', w: 40, h: 30, mlvl: 7, dens: 1.6,
-               monsters: ['nunGhost', 'monk', 'monk'], up: 'abbey2', boss: 'abbess' },
-    // ---------- 第 2 章：沉沙商都（M8）----------
-    // gen.quick：流沙比例；storm：會起沙暴
-    camp2:   { id: 'camp2',   name: '七泉驛',       type: 'camp',    ch: 2, fixCamp: 'oasis', w: 26, h: 18, mlvl: 0,
-               monsters: [], down: 'sands', wp: true },
-    sands:   { id: 'sands',   name: '流沙道', see: '沙丘之間被風半埋的駝鈴與車轍，遠處沙盜營地的火光', event: 'note_caravan', eventAt: 0.55,
-               type: 'field',   ch: 2, style: 'sand',  w: 44, h: 32, mlvl: 8, safe: 10,
-               monsters: ['sandRaider', 'sandRaider', 'scorpion', 'camelBeast'], up: 'camp2', side: 'well1', next: 'canal', wp: true, gen: { wall: 0.38, quick: 0.05 }, storm: true },
-    well1:   { id: 'well1',   name: '乾井 第1層', see: '早就乾涸的深井，井壁上刻著一道道計數的刻痕，井底傳來有人喊渴的回音',   type: 'dungeon', ch: 2, style: 'well',  w: 34, h: 26, mlvl: 9,
-               monsters: ['mummy', 'scorpion', 'crawler'], up: 'sands', down: 'well2', wp: true },
-    well2:   { id: 'well2',   name: '乾井 第2層',   type: 'dungeon', ch: 2, style: 'well',  w: 34, h: 26, mlvl: 10,
-               monsters: ['mummy', 'mummy', 'scorpion'], up: 'well1', boss: 'thirster' },
-    canal:   { id: 'canal',   name: '枯運河', see: '乾裂的河床一路通往城牆底下的鐵柵，柵欄被人從裡面鋸開過', event: 'note_pass', eventAt: 0.7,       type: 'field',   ch: 2, style: 'canal', w: 44, h: 32, mlvl: 10, dens: 1.2, safe: 10,
-               monsters: ['crawler', 'bloater', 'scorpion', 'sandRaider'], up: 'sands', next: 'city', wp: true, gen: { wall: 0.42 } },
-    city:    { id: 'city',    name: '沉沙商都・下城區', event: 'c4', eventAt: 0.6,
-               see: { all: '夜裡的黑琥珀市集：攤販、成癮者、貼滿牆的懸賞告示，遠處金頂宮的燈火；今晚宮裡有一場夜拍賣會',
-                 knight: '夜裡的黑琥珀市集與滿牆懸賞告示；拍賣會的出價名單上，有白燭騎士團殘部的印記，還有一位認得主角的騎士團長官——那個人知道主角當年離崗',
-                 mage: '夜裡的黑琥珀市集與滿牆懸賞告示；灰塔學院派來夜拍賣會出價的使者，正是當年把主角逐出學院的老師',
-                 hunter: '夜裡的黑琥珀市集與滿牆懸賞告示；人群裡有當年雇主角進山的騎士團書記——他知道那趟委託是誰安排的，也知道自己替院長做了什麼' }, type: 'field', ch: 2, style: 'city', w: 46, h: 34, mlvl: 11, dens: 1.3, safe: 10,
-               monsters: ['addict', 'addict', 'guard', 'sandRaider'], up: 'canal', side: 'mine1', next: 'tombs', wp: true, gen: { wall: 0.36 } },
-    mine1:   { id: 'mine1',   name: '鹽礦 第1層',   type: 'dungeon', ch: 2, style: 'mine', w: 38, h: 28, mlvl: 11, dens: 1.5,
-               monsters: ['golem', 'addict', 'crawler'], up: 'city', down: 'mine2', wp: true },
-    mine2:   { id: 'mine2',   name: '鹽礦 第2層', see: '礦道深處，鹽壁裡滲出黑色的琥珀；腳鐐和債條堆在一起，礦工們抬頭看著主角', event: 'c5', eventAt: 'last',   type: 'dungeon', ch: 2, style: 'mine', w: 38, h: 28, mlvl: 12, dens: 1.5,
-               monsters: ['golem', 'golem', 'addict'], up: 'mine1' },
-    tombs:   { id: 'tombs',   name: '王陵谷', see: '歷代商王的陵墓，墓室牆上刻著每一代君王續誓的儀式，最近三代的刻字被人刮掉了', event: 'kira', eventAt: 'last',       type: 'dungeon', ch: 2, style: 'tomb',  w: 46, h: 34, mlvl: 12, dens: 2.0,
-               monsters: ['mummy', 'mummyPriest', 'sandFiend'], up: 'city', down: 'sanct1', wp: true, elite: 0.3 },
-    sanct1:  { id: 'sanct1',  name: '沉沙聖所 第1層',
-               see: { all: '金頂宮底下的聖所，被打斷的夜拍賣會散落一地；攝政帶著「鑰匙」往深處逃了',
-                 knight: '被打斷的夜拍賣會；騎士團長官攔在聖所入口，要主角說清楚當年為什麼離崗', mage: '被打斷的夜拍賣會；灰塔的老師站在聖所入口，像當年一樣用評分的眼神看著主角',
-                 hunter: '被打斷的夜拍賣會；騎士團書記躲在聖所入口的柱子後面，手裡攥著一封從沒寄出去的信' }, type: 'dungeon', ch: 2, style: 'palace', w: 40, h: 30, mlvl: 13, dens: 1.8,
-               monsters: ['addict', 'mummyPriest', 'golem'], up: 'tombs', down: 'sanct2', wp: true },
-    sanct2:  { id: 'sanct2',  name: '沉沙聖所 第2層', type: 'dungeon', ch: 2, style: 'palace', w: 40, h: 30, mlvl: 13, dens: 1.8,
-               monsters: ['sandFiend', 'mummyPriest', 'addict'], up: 'sanct1', down: 'sanct3', wp: true },
-    sanct3:  { id: 'sanct3',  name: '沉沙聖所 第3層', see: '聖所最深處，第二封印的裂縫在地上發光，攝政瓦洛斯站在裂縫邊', type: 'dungeon', ch: 2, style: 'palace', w: 40, h: 30, mlvl: 14, dens: 1.6,
-               monsters: ['sandFiend', 'golem', 'mummyPriest'], up: 'sanct2', gen: { quick: 0.03 }, boss: 'regent' }
+    camp:    { id: 'camp',    name: '方舟學院',     type: 'camp',    w: 24, h: 18, mlvl: 0,
+               monsters: [], camp: 'ash', wp: true },
+    // ark M3：第一學年的世界。系世界＝野外＋地城 1 層；試煉加強版（_t）由程式從地城複製產生
+    // world：所屬世界（圖鑑、開門用）；core：這裡的怪物掉哪一系（怪物自己有寫的以怪物為準）；noCore：不掉核心
+    mist:  { id: 'mist', world: 'mist', name: '迷霧森林', type: 'field', style: 'wild', w: 36, h: 28, mlvl: 1, coreDrop: 0.12,
+             see: '終年不散的白霧裡，樹根間有幼小的獸影竄過，遠處傳來細細的叫聲',
+             monsters: ['wisp', 'wisp', 'wildFox', 'wildDog', 'wildCat', 'wildTiger', 'wildHawk', 'wildRabbit'], up: 'camp', wp: true },
+    zb_f:  { id: 'zb_f', world: 'zb', name: '喪屍圍城・封鎖的商店街', type: 'field', style: 'city', w: 38, h: 28, mlvl: 2, gen: { wall: 0.38 },
+             see: '鐵捲門半拉的商店街，路障和翻倒的推車堵住出口，櫥窗後面有東西在拍玻璃',
+             monsters: ['wanderer', 'wanderer', 'runner', 'bloatz', 'cubZb'], up: 'camp', side: 'zb_d', wp: true },
+    zb_d:  { id: 'zb_d', world: 'zb', name: '商店街・地下停車場', type: 'dungeon', style: 'sewer', w: 30, h: 22, mlvl: 3, dens: 2.0,
+             see: '停電的地下停車場，車頂上趴著不動的人影，警報器斷斷續續地響', trialBoss: 'butcher',
+             monsters: ['wanderer', 'runner', 'bloatz'], up: 'zb_f' },
+    dn_f:  { id: 'dn_f', world: 'dn', name: '恐龍島・海岸叢林', type: 'field', style: 'swamp', w: 38, h: 28, mlvl: 2, gen: { wall: 0.40, water: 0.30 },
+             see: '巨大的蕨葉蓋住天空，沙灘上有一串比人還大的腳印通往叢林深處',
+             monsters: ['raptor', 'raptor', 'ankylo', 'ptero', 'cubDn'], up: 'camp', side: 'dn_d', wp: true },
+    dn_d:  { id: 'dn_d', world: 'dn', name: '海岸叢林・岩洞', type: 'dungeon', style: 'mine', w: 30, h: 22, mlvl: 3, dens: 2.0,
+             see: '潮濕的岩洞，地上散著啃乾淨的骨頭，深處有低沉的呼吸聲', trialBoss: 'tyrant',
+             monsters: ['raptor', 'ankylo', 'ptero'], up: 'dn_f' },
+    sh_f:  { id: 'sh_f', world: 'sh', name: '深海郵輪・傾斜的甲板', type: 'field', style: 'canal', w: 38, h: 28, mlvl: 3, gen: { wall: 0.40, water: 0.25 },
+             see: '整艘郵輪斜斜地沉向海面，甲板上的躺椅滑成一堆，海水從欄杆外湧上來',
+             monsters: ['drowned', 'drowned', 'tentacleS', 'sharkman', 'cubSh'], up: 'camp', side: 'sh_d', wp: true },
+    sh_d:  { id: 'sh_d', world: 'sh', name: '傾斜的甲板・底層貨艙', type: 'dungeon', style: 'well', w: 30, h: 22, mlvl: 4, dens: 2.0,
+             see: '半淹的貨艙，貨櫃浮在水裡互相撞擊，水面下有影子游過', trialBoss: 'captain',
+             monsters: ['drowned', 'tentacleS', 'sharkman'], up: 'sh_f' },
+    sp_f:  { id: 'sp_f', world: 'sp', name: '太空站異形・停電的居住區', type: 'field', style: 'palace', w: 38, h: 28, mlvl: 3, gen: { wall: 0.42 },
+             see: '只剩緊急燈的太空站居住區，牆上黏著半透明的膜，通風口傳來窸窣聲',
+             monsters: ['hugger', 'worker', 'worker', 'spitter', 'cubSp'], up: 'camp', side: 'sp_d', wp: true },
+    sp_d:  { id: 'sp_d', world: 'sp', name: '停電的居住區・通風管線', type: 'dungeon', style: 'abbey', w: 30, h: 22, mlvl: 4, dens: 2.0,
+             see: '低矮的維修管線，管壁被酸液蝕出一個個洞，深處有一團發光的卵', trialBoss: 'nestguard',
+             monsters: ['hugger', 'worker', 'spitter'], up: 'sp_f' },
+    mc_f:  { id: 'mc_f', world: 'mc', name: '機械廢墟・生鏽的工廠區', type: 'field', style: 'yard', w: 38, h: 28, mlvl: 3, gen: { wall: 0.36 },
+             see: '停擺的生產線一路延伸，生鏽的機械臂偶爾抽動一下，巡邏燈還在轉',
+             monsters: ['patrol', 'patrol', 'welder', 'guarddog', 'cubMc'], up: 'camp', side: 'mc_d', wp: true },
+    mc_d:  { id: 'mc_d', world: 'mc', name: '生鏽的工廠區・熔爐地下室', type: 'dungeon', style: 'mine', w: 30, h: 22, mlvl: 4, dens: 2.0,
+             see: '熔爐還沒冷，地下室熱得發紅，控制台上的螢幕一直重複同一行錯誤訊息', trialBoss: 'foreman',
+             monsters: ['patrol', 'welder', 'guarddog'], up: 'mc_f' },
+    rn_f:  { id: 'rn_f', world: 'rn', name: '古代遺跡・外圍', type: 'field', style: 'sand', w: 36, h: 28, mlvl: 3, noCore: true, gen: { wall: 0.40, quick: 0.05 },
+             see: '半埋在沙裡的石柱和台階，石縫裡刻著看不懂的符文，有些地面一踩就陷',
+             monsters: ['statue', 'snake', 'arrowTower', 'cubRn'], up: 'camp', side: 'rn_d', wp: true, matDrop: { id: 'rune', chance: 0.25 } },
+    rn_d:  { id: 'rn_d', world: 'rn', name: '古代遺跡・內殿', type: 'dungeon', style: 'tomb', w: 30, h: 22, mlvl: 4, dens: 2.0, noCore: true,
+             see: '內殿的牆上整面刻著獸與人並肩的壁畫，地上的機關還在運作',
+             monsters: ['statue', 'snake', 'arrowTower'], up: 'rn_f', matDrop: { id: 'rune', chance: 0.25 } },
+    hp_f:  { id: 'hp_f', world: 'hp', name: '廢棄醫院・前庭', type: 'field', style: 'ruin', w: 34, h: 26, mlvl: 4, noCore: true, gen: { wall: 0.38 },
+             see: '雜草長進候診區，救護車的門開著，大廳的燈一明一滅，像有人在裡面按開關',
+             monsters: ['ghost', 'bedthing', 'headnurse'], up: 'camp', side: 'hp_d', wp: true },
+    hp_d:  { id: 'hp_d', world: 'hp', name: '廢棄醫院・地下病房', type: 'dungeon', style: 'crypt', w: 30, h: 22, mlvl: 5, dens: 2.0, noCore: true, wick: true,
+             see: '地下病房一排排的床，床單底下隆起人形；走廊盡頭有一盞還亮著的燈',
+             monsters: ['ghost', 'bedthing', 'headnurse'], up: 'hp_f' },
+    arena: { id: 'arena', world: 'arena', name: '鬥技場', type: 'field', style: 'ruin', w: 22, h: 16, mlvl: 1, noCore: true, arena: true, safe: 0, gen: { wall: 0.12 },
+             see: '圓形的石砌場地，看台上坐滿了同年級的學生，學生會的人站在場邊記分',
+             monsters: [], up: 'camp', wp: true }
+  };
+  // 試煉 1、2 的加強版：系世界的地城，怪物 +2 級、最深處有首領，從學院直接進
+  D.TRIAL = { mlvlUp: 2 };
+  for (const id of Object.keys(D.AREAS)) {
+    const a = D.AREAS[id];
+    if (!a.trialBoss) continue;
+    D.AREAS[id.replace(/_d$/, '_t')] = Object.assign({}, a, { id: id.replace(/_d$/, '_t'), name: a.name + '（試煉）', mlvl: a.mlvl + D.TRIAL.mlvlUp,
+      boss: a.trialBoss, trial: true, up: 'camp', wp: true, elite: 0.25 });
+  }
+  // 世界（M4 開門、圖鑑用）
+  D.WORLDS = {
+    mist: { name: '迷霧森林', kind: 'aux', entry: 'mist' },
+    zb: { name: '喪屍圍城', kind: 'branch', br: 'undead', entry: 'zb_f' },
+    dn: { name: '恐龍島', kind: 'branch', br: 'dragon', entry: 'dn_f' },
+    sh: { name: '深海郵輪', kind: 'branch', br: 'water', entry: 'sh_f' },
+    sp: { name: '太空站異形', kind: 'branch', br: 'bug', entry: 'sp_f' },
+    mc: { name: '機械廢墟', kind: 'branch', br: 'mech', entry: 'mc_f' },
+    rn: { name: '古代遺跡', kind: 'aux', entry: 'rn_f' },
+    hp: { name: '廢棄醫院', kind: 'aux', entry: 'hp_f' },
+    arena: { name: '鬥技場', kind: 'trial', entry: 'arena' }
   };
   D.CHAPTERS = { 1: { name: '霜燭修道院', camp: 'camp' }, 2: { name: '沉沙商都', camp: 'camp2' } };
   // 第 2 章開局的懸賞：看第 1 章抉擇三
@@ -91,52 +98,91 @@
   // fast：偶數回合多動一次；slow：奇數回合不動；ranged：會遠程攻擊；still：不會移動
   // innate：天生帶的精英詞綴效果（不顯示成精英）；poison：命中附毒；chill：命中緩速；burst：死亡時爆炸；healer：會治療同伴
   D.MONSTERS = {
-    // ark M1：野生幼體（可收服）
-    wildFox:    { name: '野生狐幼體', ch: '🦊', hp: [10, 13], dmg: [1, 3], xp: 10, wild: 'fox' },
-    wildCat:    { name: '野生貓幼體', ch: '🐈', hp: [9, 12],  dmg: [2, 3], xp: 10, wild: 'cat', fast: true },
-    wildRabbit: { name: '野生兔幼體', ch: '🐇', hp: [8, 11],  dmg: [1, 2], xp: 8,  wild: 'rabbit' },
+    // ark M3。旗標沿用暗黑：fast／slow／ranged／still／poison／chill／knock／healer／burst／poisonBurst／innate；burrow＝躲著、靠近 2 格才現身
+    // 新的：core＝掉哪一系；wild＋born＝野生幼體與出生系；dodge＝閃避率；leap＝撲過來（grab：黏住你 1 回合）
+    //       roarEvery＝每 N 回合怒吼暈眩身邊的你；tide＝讓腳下變成淹水（緩速）；summon＝召喚；hatch＝死後孵出
+    // ---- 迷霧森林 ----
+    wisp:       { name: '霧精', ch: '🌫️', hp: [7, 10], dmg: [1, 3], xp: 9, dodge: 0.3 },
+    wildFox:    { name: '野生狐幼體', ch: '🦊', hp: [10, 13], dmg: [1, 3], xp: 10, wild: 'fox', ranged: true },
     wildDog:    { name: '野生犬幼體', ch: '🐕', hp: [12, 15], dmg: [1, 3], xp: 10, wild: 'dog' },
-    imp:    { name: '墮落小鬼', ch: '👺', hp: [6, 9],   dmg: [1, 3], xp: 8,  fast: true, fallen: true },
-    skel:   { name: '骷髏兵',   ch: '💀', hp: [10, 14], dmg: [2, 4], xp: 10, undead: true },
-    zombie: { name: '腐屍',     ch: '🧟', hp: [16, 22], dmg: [2, 5], xp: 14, slow: true, undead: true },
-    archer: { name: '骷髏弓手', ch: '☠️', hp: [8, 11],  dmg: [1, 4], xp: 12, ranged: true, undead: true },
-    keeper: { name: '守墓人', reveal: { all: '他身邊的日記寫著：院長下令，死者不入土，送往地下' },   ch: '👹', hp: [110, 120], dmg: [4, 8], xp: 120, boss: true, undead: true,
-              deathLog: ['守墓人倒在他挖了一輩子的土裡。懷裡掉出一本日記。', '📜 日記：「院長下令，死者不入土，送往地下。我送了。我一直在送。」'] },
-    // 黑沼
-    leech:  { name: '沼蛭',     ch: '🐛', hp: [7, 10],  dmg: [1, 3], xp: 10, fast: true, innate: ['vampiric'] },
-    toad:   { name: '毒蟾',     ch: '🐸', hp: [10, 14], dmg: [1, 2], xp: 14, ranged: true, poison: true },
-    tentacle: { name: '腐蝕觸手', ch: '🦑', hp: [24, 32], dmg: [3, 6], xp: 22, still: true, poison: true },
-    // 鹿角村、水道
-    charred: { name: '焦屍',    ch: '👿', hp: [18, 24], dmg: [3, 5], xp: 16, slow: true, undead: true, burst: true },
-    halfFallen: { name: '半墮落者', ch: '🧛', hp: [16, 22], dmg: [3, 6], xp: 18, fallen: true },
-    // 修道院
-    monk:   { name: '墮落修士', ch: '🦹', hp: [20, 26], dmg: [4, 7], xp: 20, fallen: true },
-    bellPriest: { name: '鐘樓祭司', ch: '🔔', hp: [14, 18], dmg: [1, 4], xp: 24, ranged: true, healer: true, fallen: true },
-    nunGhost: { name: '修女亡魂', ch: '👻', hp: [12, 16], dmg: [2, 5], xp: 22, ranged: true, undead: true, chill: true },
-    abbess: { name: '無眠院長・瑟芙蘭', reveal: { knight: '她倒下前親口承認：那封說主角母親病危的家書，是她偽造的，為了把守門的騎士引開', mage: '她倒下前說出：她打開封印，是為了救瘟疫裡的修士', hunter: '她倒下前承認：燒村前一天，是她托騎士團雇主角進山帶路——她要村裡最熟山路的獵人那夜不在' }, ch: '👑', hp: [150, 160], dmg: [6, 10], xp: 420, boss: true, fallen: true, phases: true,
-              deathLog: ['瑟芙蘭跪了下來。她的眼睛第一次變回人的顏色。', '「我只是……想救他們。」', '她的胸口浮出一顆跳動的黑色核心。'] },
-    // ---------- 第 2 章（M8-3）----------
-    // knock：命中時可能把你撞退一格；revive：死後 3 回合內可能爬起來一次；burrow：埋在沙裡，靠近 2 格才現身
-    // poisonBurst：死亡時爆出毒霧；enrage：血少時喝黑琥珀變狂暴；guard：懸賞「通緝」以上才主動攻擊
-    // res：元素抗性（負數＝弱點）；curse：命中讓你受到的傷害 +20%；behind：會鑽進沙裡，從你身後冒出來
-    sandRaider: { name: '沙盜',     ch: '🏴', hp: [18, 24], dmg: [3, 6], xp: 16 },
-    scorpion:   { name: '沙蠍',     ch: '🦂', hp: [12, 16], dmg: [2, 5], xp: 16, fast: true, poison: true },
-    camelBeast: { name: '墮落駝獸', ch: '🐪', hp: [40, 50], dmg: [5, 9], xp: 28, slow: true, knock: true, fallen: true },
-    mummy:      { name: '乾屍',     ch: '🧟', hp: [20, 26], dmg: [3, 6], xp: 18, undead: true, revive: true },
-    crawler:    { name: '運河爬蟲', ch: '🪲', hp: [16, 22], dmg: [4, 7], xp: 18, burrow: true },
-    bloater:    { name: '毒囊屍',   ch: '🤢', hp: [22, 28], dmg: [2, 4], xp: 18, slow: true, undead: true, poisonBurst: true },
-    addict:     { name: '琥珀成癮者', ch: '🧪', hp: [12, 16], dmg: [5, 8], xp: 18, enrage: true, fallen: true },
-    guard:      { name: '城衛',     ch: '💂', hp: [28, 34], dmg: [5, 8], xp: 24, guard: true },
-    golem:      { name: '鹽晶魔像', ch: '🗿', hp: [46, 56], dmg: [6, 10], xp: 30, slow: true, res: { cold: 50, fire: -30 } },
-    mummyPriest:{ name: '木乃伊祭司', ch: '🪬', hp: [16, 20], dmg: [2, 5], xp: 26, ranged: true, undead: true, curse: true },
-    sandFiend:  { name: '流沙魔',   ch: '👹', hp: [24, 30], dmg: [5, 8], xp: 26, behind: true, fallen: true },
-    servant:    { name: '買下的僕從', ch: '🗡️', hp: [20, 24], dmg: [4, 7], xp: 10, fallen: true },
-    bountyHunter: { name: '賞金獵人', ch: '🎯', hp: [22, 26], dmg: [5, 8], xp: 30, fast: true },
-    // ---------- 第 2 章首領（M8-4）----------
-    thirster: { name: '渴死者', reveal: { all: '他死前一直在喊：黑琥珀是從王宮裡流出來的' }, ch: '🏜️', hp: [110, 120], dmg: [5, 9], xp: 220, boss: true, undead: true,
-              deathLog: ['渴死者的身體一節一節塌成沙堆，最後一句還是「水……」。', '📜 他懷裡的貨單上蓋著金頂宮的印：黑琥珀，是從王宮裡流出來的。'] },
-    regent: { name: '攝政・瓦洛斯', reveal: { all: '他倒下前說：封印遲早會壞，他只是想在那之前把「鑰匙」賣個好價錢' }, ch: '⚖️', hp: [190, 200], dmg: [7, 11], xp: 900, boss: true, fallen: true, phases: true,
-              deathLog: ['瓦洛斯跪在沙裡，手裡還攥著拍賣槌。', '「封印遲早會壞的……至少讓它值點錢。」', '裂縫深處，第二道封印的核心浮了上來，正在發光。'] }
+    wildCat:    { name: '野生貓幼體', ch: '🐈', hp: [9, 12],  dmg: [2, 3], xp: 10, wild: 'cat', fast: true },
+    wildTiger:  { name: '野生虎幼體', ch: '🐅', hp: [13, 16], dmg: [2, 4], xp: 11, wild: 'tiger' },
+    wildHawk:   { name: '野生鷹幼體', ch: '🦅', hp: [8, 11],  dmg: [1, 3], xp: 10, wild: 'hawk', fast: true },
+    wildRabbit: { name: '野生兔幼體', ch: '🐇', hp: [8, 11],  dmg: [1, 2], xp: 8,  wild: 'rabbit' },
+    // ---- 喪屍圍城 ----
+    wanderer: { name: '遊蕩屍', ch: '🧟', hp: [14, 20], dmg: [2, 4], xp: 12, slow: true, undead: true, core: 'undead' },
+    runner:   { name: '奔屍', ch: '🏃', hp: [6, 9], dmg: [2, 4], xp: 10, fast: true, undead: true, core: 'undead' },
+    bloatz:   { name: '膨脹屍', ch: '🤢', hp: [18, 24], dmg: [1, 3], xp: 14, slow: true, undead: true, poisonBurst: true, core: 'undead' },
+    cubZb:    { name: '屍染犬幼體', ch: '🐕', hp: [11, 14], dmg: [1, 3], xp: 10, wild: 'dog', born: 'undead', bname: '屍染犬' },
+    butcher:  { name: '屠夫', ch: '🔪', hp: [110, 120], dmg: [4, 8], xp: 150, boss: true, undead: true, core: 'undead',
+                summon: { type: 'wanderer', every: 5, n: 2, max: 4, line: '屠夫敲響了收銀台的鈴——貨架後面爬出了更多屍體。' },
+                deathLog: ['屠夫倒在肉櫃前，圍裙上還別著「本日特價」的牌子。'] },
+    // ---- 恐龍島 ----
+    raptor:   { name: '迅掠龍', ch: '🦖', hp: [8, 11], dmg: [2, 4], xp: 11, fast: true, core: 'dragon' },
+    ankylo:   { name: '甲龍幼崽', ch: '🦕', hp: [22, 28], dmg: [2, 4], xp: 14, slow: true, knock: true, core: 'dragon' },
+    ptero:    { name: '翼龍', ch: '🪽', hp: [9, 12], dmg: [2, 4], xp: 12, ranged: true, core: 'dragon' },
+    cubDn:    { name: '斑紋虎幼體', ch: '🐅', hp: [13, 16], dmg: [2, 4], xp: 11, wild: 'tiger', born: 'dragon', bname: '斑紋虎' },
+    tyrant:   { name: '暴牙', ch: '🦖', hp: [120, 130], dmg: [5, 9], xp: 160, boss: true, core: 'dragon', leap: { range: 3, every: 4, mult: 1.3 }, roarEvery: 6,
+                deathLog: ['暴牙重重倒下，震得整片蕨葉都在抖。'] },
+    // ---- 深海郵輪 ----
+    drowned:  { name: '溺死的乘客', ch: '🫧', hp: [14, 18], dmg: [2, 4], xp: 12, slow: true, chill: true, core: 'water' },
+    tentacleS:{ name: '觸手', ch: '🦑', hp: [20, 26], dmg: [2, 5], xp: 14, still: true, ranged: true, core: 'water' },
+    sharkman: { name: '浪人鯊', ch: '🦈', hp: [14, 18], dmg: [3, 5], xp: 13, fast: true, core: 'water' },
+    cubSh:    { name: '濕毛貓幼體', ch: '🐈', hp: [9, 12], dmg: [2, 3], xp: 10, wild: 'cat', fast: true, born: 'water', bname: '濕毛貓' },
+    captain:  { name: '船長的影子', ch: '⚓', hp: [115, 125], dmg: [4, 8], xp: 160, boss: true, core: 'water', tide: { every: 5, r: 2, turns: 5 },
+                summon: { type: 'drowned', every: 7, n: 2, max: 4, line: '船長舉起手，水裡浮起了幾個還穿著救生衣的乘客。' },
+                deathLog: ['影子散成一灘海水，船鐘在遠處自己響了一聲。'] },
+    // ---- 太空站異形 ----
+    hugger:   { name: '抱臉蟲', ch: '🕷️', hp: [6, 8], dmg: [1, 3], xp: 10, fast: true, core: 'bug', leap: { range: 3, every: 5, grab: true } },
+    worker:   { name: '工蟲', ch: '🐜', hp: [8, 11], dmg: [2, 3], xp: 9, fast: true, core: 'bug' },
+    spitter:  { name: '酸液噴射者', ch: '🪲', hp: [10, 13], dmg: [1, 3], xp: 13, ranged: true, poison: true, core: 'bug' },
+    cubSp:    { name: '銀紋狐幼體', ch: '🦊', hp: [10, 13], dmg: [1, 3], xp: 10, wild: 'fox', ranged: true, born: 'bug', bname: '銀紋狐' },
+    nestguard:{ name: '巢衛', ch: '👾', hp: [130, 140], dmg: [5, 8], xp: 160, boss: true, core: 'bug', hatch: { type: 'hugger', n: 3 },
+                summon: { type: 'worker', every: 6, n: 2, max: 4, line: '巢衛的背甲裂開，爬出一群工蟲。' },
+                deathLog: ['巢衛的硬殼裂開了——裡面還有東西在動。'] },
+    // ---- 機械廢墟 ----
+    patrol:   { name: '巡邏機', ch: '🤖', hp: [12, 16], dmg: [2, 5], xp: 12, ranged: true, core: 'mech' },
+    welder:   { name: '焊接臂', ch: '🦾', hp: [18, 22], dmg: [3, 5], xp: 13, still: true, innate: ['fireEnch'], core: 'mech' },
+    guarddog: { name: '壞掉的保全犬機', ch: '🐕‍🦺', hp: [12, 15], dmg: [3, 5], xp: 12, fast: true, core: 'mech' },
+    cubMc:    { name: '齒輪鷹幼體', ch: '🦅', hp: [8, 11], dmg: [1, 3], xp: 10, wild: 'hawk', fast: true, born: 'mech', bname: '齒輪鷹' },
+    foreman:  { name: '熔爐監工', ch: '🏭', hp: [120, 130], dmg: [5, 8], xp: 160, boss: true, core: 'mech', burst: true,
+                summon: { type: 'welder', every: 7, n: 1, max: 2, line: '熔爐監工按下按鈕，地板升起一座焊接臂。' },
+                deathLog: ['熔爐監工的指示燈一個個熄滅，最後一行字是「產線停止」。'] },
+    // ---- 古代遺跡 ----
+    statue:     { name: '石像守衛', ch: '🗿', hp: [30, 38], dmg: [5, 9], xp: 16, still: true },
+    arrowTower: { name: '機關箭塔', ch: '🏹', hp: [14, 18], dmg: [2, 4], xp: 12, still: true, ranged: true },
+    snake:      { name: '遺跡蛇', ch: '🐍', hp: [9, 12], dmg: [2, 3], xp: 11, fast: true, poison: true },
+    cubRn:      { name: '沙色兔幼體', ch: '🐇', hp: [8, 11], dmg: [1, 2], xp: 9, wild: 'rabbit', bname: '沙色兔' },
+    // ---- 廢棄醫院 ----
+    ghost:     { name: '遊魂', ch: '👻', hp: [10, 14], dmg: [2, 4], xp: 13, burrow: true, chill: true, undead: true },
+    bedthing:  { name: '病床上的東西', ch: '🛏️', hp: [20, 26], dmg: [3, 6], xp: 15, burrow: true, knock: true },
+    headnurse: { name: '護理長', ch: '💉', hp: [14, 18], dmg: [1, 3], xp: 16, ranged: true, healer: true },
+    // ---- 鬥技場：同學的契約獸（由 D.RIVAL_BEAST 產生）----
+    // 暗黑留下的兩種（程式裡還有引用，ark 不會生成）
+    servant:      { name: '買下的僕從', ch: '🗡️', hp: [20, 24], dmg: [4, 7], xp: 10 },
+    bountyHunter: { name: '賞金獵人', ch: '🎯', hp: [22, 26], dmg: [5, 8], xp: 30, fast: true }
+  };
+  // 鬥技場：同學的獸（物種模板，等級跟玩家的契約等級走）
+  D.RIVAL_BEAST = {
+    fox:    { ch: '🦊', hp: [16, 20], dmg: [2, 4], ranged: true },
+    dog:    { ch: '🐕', hp: [20, 24], dmg: [2, 4] },
+    cat:    { ch: '🐈', hp: [15, 19], dmg: [3, 4], fast: true },
+    tiger:  { ch: '🐅', hp: [21, 25], dmg: [3, 5], knock: true },
+    hawk:   { ch: '🦅', hp: [14, 18], dmg: [2, 4], ranged: true, fast: true },
+    rabbit: { ch: '🐇', hp: [15, 19], dmg: [1, 3], healer: true }
+  };
+  for (const sp in D.RIVAL_BEAST) D.MONSTERS['rb_' + sp] = Object.assign({ name: sp, xp: 14, rival: true }, D.RIVAL_BEAST[sp]);
+  // 第一學年鬥技場三場：2 個路人同學，祁朔壓軸。style：rush 搶攻（倒下才換）／careful 謹慎（四成血以下就換）／control 控場（攻擊附緩速）
+  D.ARENA = {
+    heal: 0.3,   // 每場之間三隻獸各回 30% 生命
+    bouts: [
+      { id: 'yanhui', name: '顏茴', style: 'careful', lvl: 0, team: [['rabbit', '棉花'], ['cat', '墨點'], ['dog', '阿麥']],
+        intro: '顏茴朝你點點頭，先放出了她的兔子。她看起來很緊張，但每一步都算得很仔細。' },
+      { id: 'muxingli', name: '穆星禮', style: 'control', lvl: 0, team: [['hawk', '朔風'], ['fox', '青燈'], ['dog', '石頭']],
+        intro: '穆星禮推了推眼鏡：「我不喜歡硬碰硬。」他的鷹先飛上了天。' },
+      { id: 'qishuo', name: '祁朔', style: 'rush', lvl: 1, team: [['tiger', '烈'], ['dog', '鐵爪'], ['hawk', '刃羽']],
+        intro: '祁朔連招呼都沒打，他的虎已經撲進了場中央。看台上有人在下注。' }
+    ]
   };
   // 渴死者：每 drainEvery 回合吸走 drainR 格內所有人的生命；血少於 sprayAt 後每 sprayEvery 回合噴沙，把身邊變成流沙
   D.THIRSTER = { drainEvery: 5, drainR: 3, sprayAt: 0.4, sprayEvery: 7, sprayR: 2,
@@ -467,7 +513,7 @@
   D.MERC_MODE = { follow: '跟隨並攻擊', passive: '跟隨不攻擊', stay: '原地待命' };
 
   // 黑暗祭壇（腐化來源）
-  D.SHRINE = { chance: 0.6, corruption: 8, turns: 100,
+  D.SHRINE = { chance: 0, corruption: 8, turns: 100,
     types: [
       { id: 'power', name: '嗜血之力', desc: '100 回合內傷害 +30%' },
       { id: 'ward',  name: '黑曜護身', desc: '100 回合內全抗 +30%' },
@@ -942,11 +988,11 @@
   // 新技能多半用 as: '既有技能' 借用施放方式，只換名字、圖示、元素與數值
   // ======================================================================
   D.BRANCHES = {
-    undead: { name: '亡靈系', ch: '💀', tree: 'br_undead', elem: 'dark' },
-    dragon: { name: '龍系',   ch: '🐉', tree: 'br_dragon', elem: 'fire' },
-    water:  { name: '水妖系', ch: '🌊', tree: 'br_water',  elem: 'cold' },
-    bug:    { name: '蟲系',   ch: '🪲', tree: 'br_bug',    elem: 'poison' },
-    mech:   { name: '機甲系', ch: '⚙️', tree: 'br_mech',   elem: 'light' }
+    undead: { name: '亡靈系', ch: '💀', tree: 'br_undead', elem: 'dark', coreName: '屍核' },
+    dragon: { name: '龍系',   ch: '🐉', tree: 'br_dragon', elem: 'fire', coreName: '獸血晶' },
+    water:  { name: '水妖系', ch: '🌊', tree: 'br_water',  elem: 'cold', coreName: '潮汐珠' },
+    bug:    { name: '蟲系',   ch: '🪲', tree: 'br_bug',    elem: 'poison', coreName: '蟲巢腺' },
+    mech:   { name: '機甲系', ch: '⚙️', tree: 'br_mech',   elem: 'light', coreName: '動力核' }
   };
   D.BRANCH_IDS = Object.keys(D.BRANCHES);
   Object.assign(D.TREES, {
@@ -1049,9 +1095,13 @@
   // 核心：怪物掉落；等級決定餵食經驗（等級 × 10）
   D.CORE = { lv: [2, 5, 9, 14, 20], tierName: ['一', '二', '三', '四', '五'], drop: 0.30, bossN: 3, xpPer: 10 };
   D.BRANCH_IDS.forEach(b => D.CORE.lv.forEach((lv, i) => {
-    D.MATS['core_' + b + '_' + (i + 1)] = { name: `${D.BRANCHES[b].name.replace('系', '')}核心・${D.CORE.tierName[i]}階`, ch: D.BRANCHES[b].ch,
+    D.MATS['core_' + b + '_' + (i + 1)] = { name: `${D.BRANCHES[b].coreName}・${D.CORE.tierName[i]}階`, ch: D.BRANCHES[b].ch,
       price: 10 * (i + 1), core: b, clv: lv, desc: `${D.BRANCHES[b].name}的核心（核心等級 ${lv}）。餵給契約獸：經驗 +${lv * D.CORE.xpPer}，累積${D.BRANCHES[b].name}。` };
   }));
+  // M3：輔助世界的素材
+  D.MATS.rune = { name: '符石', ch: '🪨', price: 15, desc: '古代遺跡的符文石。工坊的鐵頰拿它做契約符（初 3 顆、中 6 顆、上 10 顆）。' };
+  D.MATS.wick = { name: '魂燈芯', ch: '🕯️', price: 0, desc: '廢棄醫院深處那盞燈的燈芯。帶回學院，可以把魂核裡的獸喚回來。' };
+  D.CHARM_RECIPE = [null, 3, 6, 10];
   // 契約符：每隻一張，壓低狂化累積
   D.CHARMS = [null, { name: '契約符・初', red: 20 }, { name: '契約符・中', red: 35 }, { name: '契約符・上', red: 50 }];
   [1, 2, 3].forEach(t => { D.MATS['charm' + t] = { name: D.CHARMS[t].name, ch: '📜', price: 80 * t, charm: t,

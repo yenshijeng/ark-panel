@@ -670,3 +670,6 @@ body.wide #skills .skill .ico .icn { width: 32px; height: 32px; }
 #beastBody .bx-sub { opacity: .75; margin-top: 4px; }
 #beastBody .bx-cores { display: flex; flex-wrap: wrap; gap: 6px; }
 #beastBody .bx-feed small { display: block; font-size: 10px; opacity: .8; }
+/* ark M3：淹水的地面 */
+.gfx.tide { background: rgba(40, 110, 170, .35); display: flex; align-items: center; justify-content: center; opacity: .8; }
+.gfx.tide span { font-size: 60%; }
