@@ -10,7 +10,13 @@
   const TAIL0 = '（以上是面板狀態，下面是主角這一輪的行動。請直接用劇情回應：純演出，不寫數值、獎勵、物品；不替主角做決定；交談時由那位角色回應主角。）';
   // ark：底線（獸形不說話、不涉及親密；化形後成年）＋好感回報格式。整段不能有其他全形右括號，版面規則才藏得起來
   const TAIL_ARK = '（以上是面板狀態，下面是主角這一輪的行動。請直接用劇情回應：純演出，不寫數值、獎勵、物品；不替主角做決定；交談時由那位角色回應主角。契約獸在獸形時不會說人話、完全不涉及親密；化形後一律是成年人。某隻契約獸對主角的感情這一輪明顯變好或變壞時，在正文最後一段的句尾寫〔好感:牠的名字＋〕或〔好感:牠的名字－〕，每隻最多一次，沒有變化就不寫。）';
-  const TAILF = () => FP.CONFIG.game === 'ark' ? TAIL_ARK : TAIL0;
+  // ark：每回合附上字數（卡片設定裡寫字數沒用，DS 只照每回合的提醒；實測會比要求少寫約兩成，所以目標寫高一點）
+  // 大事件（破殼、第一夜、化形、試煉結果、魂核、畢業典禮…）寫長一點。這句也不能有全形右括號
+  const ARK_BIG = ['hatch', 'firstNight', 'evolve', 'trial', 'soul', 'revive', 'rebirth', 'yearEnd', 'intimate', 'arena'];
+  const arkLen = big => big ? '這一輪正文寫 1500–1900 字：多寫場景細節、角色的動作與對白、契約獸的反應，但不替主角推進。'
+    : '這一輪正文寫 1100–1500 字：多寫場景細節、角色的動作與對白、契約獸的反應，但不替主角推進。';
+  const isBig = beats => (beats || []).some(b => ARK_BIG.includes(b.k) && (b.k !== 'evolve' || b.human));
+  const TAILF = big => FP.CONFIG.game === 'ark' ? TAIL_ARK.replace(/）$/, arkLen(big) + '）') : TAIL0;
   const B = FP.Bridge = {
     on: window.parent !== window,
     ready: false, busy: false, items: [], note: '',
@@ -101,7 +107,7 @@
     if (o.npc) snap.npc = { name: o.npc.name, title: o.npc.title || '', line: o.npc.line || '' };
     if (o.npc && o.npc.priv) snap.npc.private = { place: o.npc.priv.name, see: o.npc.priv.see };
     // 狀態放前面、主角的行動放最後：實測（Sonnet 4.5）狀態放在最後時，AI 會把整則當成設定，只回「OK」
-    return { text: OPN + JSON.stringify(snap) + CLS + TAILF() + '\n\n' + lines.join('\n'), n: beats.length };
+    return { text: OPN + JSON.stringify(snap) + CLS + TAILF(isBig(beats)) + '\n\n' + lines.join('\n'), n: beats.length };
   };
   // 送出：填入聊天輸入框並按送出（由載入器代按）
   B.send = function (o) {
@@ -123,7 +129,7 @@
     const sig = JSON.stringify(snap);
     if (sig === armSig) return;
     armSig = sig;
-    post({ t: 'arm', obj: snap, tail: TAILF(), lines: FP.E.beats().map(B.beatLine).filter(Boolean) });
+    post({ t: 'arm', obj: snap, tail: TAILF(isBig(FP.E.beats())), lines: FP.E.beats().map(B.beatLine).filter(Boolean) });
   };
   B.min = () => post({ t: 'min' });
   // 同步碼備份到 LunaTalk 頁面（換卡也讀得到；空字串＝移除）

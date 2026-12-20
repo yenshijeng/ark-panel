@@ -28,6 +28,13 @@ with sync_playwright() as p:
     check('獸形不能私下相處；化形＋親密可以，地點是書庫深處 ' + r['line'][:60], r['no'] is False and r['can'] and r['ok'] and r['place'] == '書庫深處' and '書庫深處' in r['line'] and '雙方自願' in r['line'])
     t = ev("""(()=>{const E=FP.E;E.clearBeats();const pl=E.privatePlaces().find(p=>p.id==='belfry');return FP.Bridge.compose({npc:{name:'溫禾',priv:pl},text:'今晚的風很舒服'}).text})()""")
     check('邀 NPC 的訊息：地點、雙方成年自願、不提腐化', '【私下相處：溫禾】' in t and '鐘樓頂' in t and '成年人' in t and '腐化' not in t)
+    ln = ev("""(()=>{const E=FP.E;E.clearBeats();const a=FP.Bridge.compose({text:'你好'}).text;
+      E.state().p.evo=2;E.state().p.aff=100;E.intimate(E.state().p.uid,'myroom');const b=FP.Bridge.compose({}).text;E.clearBeats();
+      const tail=t=>t.slice(t.indexOf('[[/ARK]]')+8,t.indexOf('\\n\\n'));
+      const strip=t=>t.replace(/\\[\\[ARK\\]\\][\\s\\S]*?\\[\\[\\/ARK\\]\\]/g,'').replace(/（以上是面板狀態[\\s\\S]*?）/g,'').trim();
+      return {a:tail(a),b:tail(b),sa:strip(a),closeA:(tail(a).match(/）/g)||[]).length,closeB:(tail(b).match(/）/g)||[]).length}})()""")
+    check('一般回合要 1100–1500 字、大事件 1500–1900 字', '1100–1500' in ln['a'] and '1500–1900' in ln['b'])
+    check('提醒句只有結尾一個全形右括號，載入器藏得掉 ' + repr(ln['sa'][:20]), ln['closeA'] == 1 and ln['closeB'] == 1 and ln['sa'] == '你好')
     b.close()
 srv.shutdown()
 check('沒有錯誤 ' + str(errs[:3]), not errs)
