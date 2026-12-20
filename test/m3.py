@@ -27,7 +27,7 @@ with sync_playwright() as p:
         out[id]={here:S.lv.id,n:S.lv.mons.length,bad:S.lv.mons.filter(m=>!D.MONSTERS[m.type]).length,boss:S.lv.mons.some(m=>m.boss)}}
       return out})()""")
     bad = [k + ':' + str(v['n']) for k, v in r.items() if v['here'] != k or v['n'] < 4 or v['bad']]
-    check('20 個區域都進得去、有怪物（' + ','.join(bad) + '）', len(r) == 20 and not bad)
+    check(str(len(r)) + ' 個區域都進得去、有怪物（' + ','.join(bad) + '）', len(r) == 35 and not bad)   # 第一學年 20 個＋第二學年 15 個（Y2-M2）
     check('試煉加強版有首領、一般地城沒有', all(r[k]['boss'] for k in r if k.endswith('_t')) and not any(r[k]['boss'] for k in r if k.endswith('_d')))
     r = ev("Object.keys(FP.DATA.WORLDS).length")
     check('9 個世界', r == 9)

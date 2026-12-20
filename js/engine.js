@@ -204,6 +204,10 @@
   // ---------- 關卡 ----------
   function buildLevel(id) {
     let area = D.AREAS[id];
+    if (FP.CONFIG.game === 'ark' && area.world && D.WORLDS[area.world] && D.WORLDS[area.world].kind === 'aux') {   // 輔助世界跟著學年變強
+      const y = (S.cal && S.cal.y) || S._loadY || 1, up = (y - 1) * ((D.ACADEMY && D.ACADEMY.auxYearUp) || 0);
+      if (up) area = Object.assign({}, area, { mlvl: area.mlvl + up });
+    }
     if (area.type === 'camp') { const cid = area.fixCamp || ch1CampId(); area = Object.assign({}, area, { camp: cid, name: D.CAMPS[cid].name }); }
     const seed = FP.hashSeed(S.seed, id);
     const lv = FP.genLevel(area, seed);
@@ -670,7 +674,7 @@
     if (m.status.mark) { S.p.mp = Math.min(S.st.maxmp, S.p.mp + m.status.mark.mana); fx({ k: 'float', x: S.p.x, y: S.p.y, t: '+' + m.status.mark.mana, c: 'cold', delay: 120 }); }
     if (S.st.lifeKill) S.p.hp = Math.min(S.st.maxhp, S.p.hp + S.st.lifeKill);
     if (S.st.manaKill) S.p.mp = Math.min(S.st.maxmp, S.p.mp + S.st.manaKill);
-    gainXp(m.xp);
+    gainXp(oldXp(m));
     for (const a of S.allies) mercGainXp(a, Math.round(m.xp * 0.7));
     dropLoot(m.x, m.y, m.mlvl, m.boss, m);
     if (FP.CONFIG.game === 'ark') { if (S.trip) { S.trip.kills++; if (m.boss) S.trip.boss = true; } dexMark(m.type, 'k'); arkKill(m); dropCore(m); S.p.usedM = true; if (m.boss && S.p.kind === 'beast') addAff(S.p, D.AFF.boss); }
@@ -702,6 +706,12 @@
   }
 
   // ark M1：契約等級（訓練師）＝契約獸等級的天花板；低於契約等級的獸經驗 ×2
+  // 舊淺層：怪物比契約等級低太多，經驗打折（D.ACADEMY.oldXp）
+  function oldXp(m) {
+    const O = FP.CONFIG.game === 'ark' && D.ACADEMY && D.ACADEMY.oldXp, T0 = S.trip;
+    return O && T0 && T0.layer && T0.layer < worldLayer(T0.w, (S.cal && S.cal.y) || 1) ? Math.round(m.xp * O.mul) : m.xp;
+  }
+  E._oldXp = oldXp;
   function gainXp(n) {
     const X = S.ext = S.ext || {}, p = S.p;
     X.clv = X.clv || 1; X.cx = X.cx || 0;
@@ -1600,6 +1610,7 @@
     // v1（M2 初版，沒有 ns）與 v2 都能讀；別的遊戲的存檔不讀
     if (!d || !d.p || !(d.v >= 1 && d.v <= 4) || (d.ns && d.ns !== FP.CONFIG.game)) return false;
     S = blankState(d.seed);
+    S._loadY = (d.ark && d.ark.cal && d.ark.cal.y) || 1;
     S.rng = FP.RNG((d.seed ^ 0x9e3779b9 ^ (d.turn * 2654435761)) >>> 0);
     S.ext = d.ext || {}; S.ext.clv = S.ext.clv || 1; S.ext.cx = S.ext.cx || 0;
     S.roster = d.roster || [];
@@ -3358,7 +3369,10 @@
       label: C.yearEnd ? `第 ${C.y} 學年 結束` : `第 ${C.y} 學年 ${C.m} 月（${isTrialM(C.m) ? '試煉' : '探索'}）` };
   };
   function worldAreas(w) { return Object.keys(D.AREAS).filter(id => D.AREAS[id].world === w); }
-  E.enterDoor = function (w) {
+  // 這一學年系世界開到第幾層；layer 不給就是最深的那層
+  const worldLayer = (w, y) => { const L = D.WORLDS[w].layers; if (!L) return 0; let n = 1; for (const k in L) if (+k <= y) n = Math.max(n, +k); return n; };
+  E.worldLayer = w => worldLayer(w, (S.cal && S.cal.y) || 1);
+  E.enterDoor = function (w, layer) {
     const C = S.cal;
     if (!C || !E.inCamp()) { log('探索之門在學院的大廳。', 'warn'); return false; }
     if (C.yearEnd) { log(E.canNextYear() ? `第 ${C.y} 學年結束了。到宿舍找梅姨「進入第 ${C.y + 1} 學年」。` : `第 ${C.y} 學年結束了。下一學年的門，會在之後的更新開放。`, 'sys'); return false; }
@@ -3372,11 +3386,13 @@
     S.wps = ['camp'];
     if (w === 'arena') { delete S.levels.arena; C.done = true; return E.enterArena(); }
     for (const id of worldAreas(w)) delete S.levels[id];   // 每個月是新的一趟
-    const entry = trial ? w + '_t' : D.WORLDS[w].entry;
+    const W = D.WORLDS[w], top = worldLayer(w, C.y), L = W.layers ? Math.max(1, Math.min(top, layer || top)) : 0;
+    const entry = trial ? ((W.trials && W.trials[top]) || w + '_t') : (L ? W.layers[L] : W.entry);
+    S.trip.layer = L;
     delete S.levels[entry];
     C.done = true;
     enterLevel(entry, 'wp');
-    log(`🚪 你推開了「${D.WORLDS[w].name}」的門${trial ? '（試煉：全年級同時進場，最深處有首領）' : ''}。`, 'sys');
+    log(`🚪 你推開了「${D.WORLDS[w].name}」的門${trial ? '（試煉：全年級同時進場，最深處有首領）' : L && L < top ? `（第 ${L} 層・舊淺層，經驗比較少）` : ''}。`, 'sys');
     if (S.lv.event && S.lv.event.id === 'qs_core' && !S.lv.event.used) log('🐅 遠處好像有人，還有老虎的低吼。', 'floor');
     save(); return true;
   };

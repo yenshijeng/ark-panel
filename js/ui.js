@@ -1367,7 +1367,11 @@
       else for (const d of c.doors) {
         const W = D.WORLDS[d.id], sub = d.trial ? (d.id === 'arena' ? '試煉：鬥技場三連戰（顏茴→穆星禮→祁朔）' : '試煉：全年級同時進場，最深處有首領。倒下的獸可能會死') :
           W.kind === 'branch' ? `掉${D.BRANCHES[W.br].coreName}（${D.BRANCHES[W.br].name}）` : d.id === 'mist' ? '野生幼體最多' : d.id === 'rn' ? '掉符石（做契約符）' : '有魂核待救時，深處有魂燈芯';
-        box.appendChild(row(`<div class="iname ${d.trial ? 'unique' : 'normal'}">🚪 ${esc(d.name)}</div><div class="isub">${sub}</div>`, btn('推開', () => { closeTown(); act(() => E.enterDoor(d.id)); })));
+        const top = E.worldLayer(d.id), A0 = W.layers && D.AREAS[W.layers[top]];
+        const where = !d.trial && A0 && top > 1 ? `第 ${top} 層：${esc(A0.name.split('・')[1] || A0.name)}　` : '';
+        const bs = [btn(top > 1 && !d.trial ? '推開（第 ' + top + ' 層）' : '推開', () => { closeTown(); act(() => E.enterDoor(d.id)); })];
+        if (!d.trial && top > 1) bs.push(btn('第 1 層', () => { closeTown(); act(() => E.enterDoor(d.id, 1)); }));
+        box.appendChild(row(`<div class="iname ${d.trial ? 'unique' : 'normal'}">🚪 ${esc(d.name)}</div><div class="isub">${where}${sub}${bs.length > 1 ? '。第 1 層是舊淺層，經驗比較少' : ''}</div>`, ...bs));
       }
     } else if (townTab === 'board') {
       const c = E.cal(), R = E.ranks();
