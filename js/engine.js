@@ -386,11 +386,37 @@
   E.doors = () => (S.lv && S.lv.doors) || [];
   // ark M7：白天／晚上與 NPC 的位置
   E.isNight = () => !!(FP.CONFIG.game === 'ark' && S && S.cal && (S.cal.done || S.cal.yearEnd) && !S.trip);
+  // 第二學年起：新生（學弟或學妹）；{sen}＝新生叫主角的稱呼
+  const SEN = () => (S.p && S.p.sex === '女') ? '學姊' : '學長';
+  E.freshman = function () {
+    const F = D.FRESHMAN; if (!F || !S || !S.p) return null;
+    const o = S.p.sex === '女' ? F.m : F.f;
+    return { name: o.name, who: o.who, sen: SEN(), beast: F.beast, bname: F.bname };
+  };
+  const fillSen = a => a && a.map(t => t.replace(/\{sen\}/g, SEN()));
+  function yearNpc(n) {
+    const o = S.cal && S.cal.y >= 2 && D.Y2_NPC && D.Y2_NPC[n.id];
+    if (!o) return n;
+    const r = Object.assign({}, n);
+    if (o.title) r.title = o.title;
+    if (o.lines) r.lines = o.lines;
+    if (o.night) r.nightLines = o.night;
+    return r;
+  }
+  function freshmanNpc() {
+    const f = E.freshman(), FN = D.FRESHMAN_NPC;
+    return { id: D.FRESHMAN.id, name: f.name, ch: FN.ch, svc: FN.svc, title: `${f.name}　一年級新生（你的${f.who}）`,
+      lines: fillSen(FN.lines), nightLines: fillSen(FN.nightLines) };
+  }
   function sceneNpcs(cid) {
     const night = E.isNight(), out = [];
     for (const sid of D.ACADEMY_SCENES || []) for (const n of (D.CAMPS[sid] || {}).npcs || []) {
       const nt = night && D.NIGHT[n.id], at = nt ? nt : [sid, n.x, n.y];
-      if (at[0] === cid) out.push(Object.assign({}, n, { x: at[1], y: at[2] }));
+      if (at[0] === cid) out.push(Object.assign(yearNpc(n), { x: at[1], y: at[2] }));
+    }
+    if (S.flags && S.flags.y2_dock && D.FRESHMAN_NPC) {
+      const at = night ? D.FRESHMAN_NPC.night : D.FRESHMAN_NPC.day;
+      if (at[0] === cid) out.push(Object.assign(freshmanNpc(), { x: at[1], y: at[2] }));
     }
     return out;
   }
@@ -401,7 +427,7 @@
   E.inCamp = () => !!(S.lv && S.lv.area.type === 'camp');
   const arkLines = n => {
     if (n.id === 'wenhe' && D.WENHE_AFTER && S.flags) for (const k of ['wh_saved', 'wh_partial', 'wh_lost']) if (S.flags[k]) return D.WENHE_AFTER[k];   // 小雪的事之後
-    return (E.isNight() && D.NIGHT_LINES && D.NIGHT_LINES[n.id]) || n.lines;
+    return (E.isNight() && (n.nightLines || (D.NIGHT_LINES && D.NIGHT_LINES[n.id]))) || n.lines;
   };   // 晚上換了位置的人說晚上的話
   E.npcLine = n => FP.CONFIG.game === 'ark' ? arkLines(n)[((S.cal ? S.cal.m : 1) - 1) % arkLines(n).length] : n.lines[Math.min(CG.stage(S.p.corr), n.lines.length - 1)];
   // 撞到 NPC 或倉庫箱：設定 S.talk，畫面據此打開服務
@@ -3049,7 +3075,8 @@
         ...(u.main ? { br: D.BRANCHES[u.main].name } : {}), ...(i === 0 && !E.inCamp() ? { out: true } : {}), ...(u.down ? { down: true } : {}), intimate: E.canIntimate(u) }));
       if (S.ext.pend) o.pend = S.ext.pend.name + '（剛締約、還在等主角決定）';
       if (E.souls().length) o.souls = E.souls().map(x => x.u.name).join('、') + '（魂核）';
-      const dn = Object.keys(D.ARK_FLAG_TXT || {}).filter(k => S.flags[k]).map(k => D.ARK_FLAG_TXT[k]);
+      const fr = E.freshman() || {};
+      const dn = Object.keys(D.ARK_FLAG_TXT || {}).filter(k => S.flags[k]).map(k => D.ARK_FLAG_TXT[k].replace('{fresh}', fr.name || '').replace('{who}', fr.who || ''));
       if (dn.length) o.done = dn;
       return o;
     };
@@ -3312,13 +3339,13 @@
     C.done = false; C.trial = null;
     if (mInTerm(m) === 1) C.need = shuffle(BRANCH_W());
     if (isTrialM(m)) {
-      const kind = AC.trials[termOf(m)];
+      const kind = ((AC.trialsByYear || {})[C.y] || AC.trials)[termOf(m)];
       C.trial = kind === 'arena' ? 'arena' : shuffle(BRANCH_W())[0];
       C.doors = [C.trial];
       return;
     }
-    if (m === 1) { C.doors = ['mist']; return; }
-    const n = termOf(m) === 0 ? AC.doorsFirstTerm[mInTerm(m) - 1] : AC.doors, d = [];
+    if (m === 1 && C.y === 1) { C.doors = ['mist']; return; }
+    const n = termOf(m) === 0 && C.y === 1 ? AC.doorsFirstTerm[mInTerm(m) - 1] : AC.doors, d = [];
     while (d.length < n && C.need.length) d.push(C.need.shift());
     for (const w of shuffle(EXPLORE_W())) if (d.length < n && !d.includes(w)) d.push(w);
     if (E.soulPending() && !d.includes('hp')) d[d.length - 1] = 'hp';   // 有魂核待救：廢棄醫院一定在門裡
@@ -3334,7 +3361,7 @@
   E.enterDoor = function (w) {
     const C = S.cal;
     if (!C || !E.inCamp()) { log('探索之門在學院的大廳。', 'warn'); return false; }
-    if (C.yearEnd) { log('第一學年結束了。第二學年的門，會在之後的更新開放。', 'sys'); return false; }
+    if (C.yearEnd) { log(E.canNextYear() ? `第 ${C.y} 學年結束了。到宿舍找梅姨「進入第 ${C.y + 1} 學年」。` : `第 ${C.y} 學年結束了。下一學年的門，會在之後的更新開放。`, 'sys'); return false; }
     if (C.done) { log('這個月已經進過世界了。到宿舍找梅姨「結束這個月」。', 'warn'); return false; }
     if (!C.doors.includes(w)) return false;
     if (pendLock()) return false;
@@ -3397,7 +3424,7 @@
   function ration() {
     const last = E.ranks()[E.ranks().length - 1]; if (!last) return;
     const n = (AC.ration.find(r => last.rank <= r[0]) || [0, 1])[1];
-    const tier = Math.min(D.CORE.lv.length, termOf(S.cal.m) + 1), got = {};
+    const tier = Math.min(D.CORE.lv.length, termOf(S.cal.m) + S.cal.y), got = {};
     const brs = E.beasts().map(u => u.main).filter(Boolean);
     for (let i = 0; i < n; i++) {
       const b = brs.length ? brs[i % brs.length] : R().pick(D.BRANCH_IDS), id = 'core_' + b + '_' + tier;
@@ -3430,10 +3457,33 @@
   };
   function yearEnd() {
     const C = S.cal;
-    C.m = AC.months; C.yearEnd = true; C.doors = []; S.flags.y1_end = true;
-    log('🎓 第一學年結束。三年級的畢業典禮上，夏槿上台領了證書——之後，再也沒有人見過她。她的白狐不在畢業名單上。', 'boss');
-    log('第二學年會在之後的更新開放。你可以繼續在學院裡和你的獸相處。', 'sys');
+    C.m = AC.months; C.yearEnd = true; C.doors = []; S.flags['y' + C.y + '_end'] = true;
+    const Y = (D.YEAR_END || {})[C.y] || { logs: [] };
+    for (const t of Y.logs) log(t, 'boss');
+    log(E.canNextYear() ? `今晚是第 ${C.y} 學年的最後一晚。準備好了，就到宿舍找梅姨「進入第 ${C.y + 1} 學年」。` : '下一學年會在之後的更新開放。你可以繼續在學院裡和你的獸相處。', 'sys');
     beat({ k: 'yearEnd', y: C.y });
+  }
+  // 進入下一學年：月份歸 1、名次另存、開學前夜（第二學年：去碼頭接新生）
+  E.canNextYear = () => !!(S.cal && S.cal.yearEnd && S.cal.y < (AC.maxYear || 1));
+  E.nextYear = function () {
+    const C = S.cal;
+    if (!E.inCamp() || !E.canNextYear() || S.trip) return false;
+    if (pendLock()) return false;
+    C.hist = C.hist || {}; C.hist[C.y] = C.ranks;
+    C.y++; C.m = 1; C.yearEnd = false;
+    genDoors();
+    ration();
+    C.ranks = [];
+    if (C.y === 2) {
+      S.flags.y2_dock = true;
+      const f = E.freshman();
+      log(`🏮 開學前夜，學院叫你去碼頭接新生。你提著燈站在一年前夏槿等你的位置，霧裡的渡船靠岸——你叫出了一個陌生人的名字：「${f.name}」。`, 'boss');
+      beat({ k: 'dock', y: C.y, fresh: f.name, who: f.who, sen: f.sen, fb: f.beast });
+    }
+    placeNpcs(S.lv); arkEvents(S.lv);
+    log(`📅 ${E.cal().label}。探索之門開了 ${C.doors.length} 道。`, 'sys');
+    beat({ k: 'month', label: E.cal().label, trial: '', doors: C.doors.map(w => D.WORLDS[w].name).join('、') });
+    save(); return true;
   }
   // 個別指導（柯以南）：每學期一次
   E.canGuide = () => !!S.cal && !S.cal.guided[S.cal.y + '-' + termOf(S.cal.m)];
