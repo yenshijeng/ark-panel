@@ -1596,10 +1596,11 @@
     const tg = e.target && e.target.tagName;
     if (tg === 'TEXTAREA' || tg === 'INPUT') { if (e.code === 'Escape' && docked()) e.target.blur(); return; }
     if (anyModal()) {
+      // 抉擇視窗在最上層：電腦版劇情頁停靠在右邊也算開著，Esc 要先關抉擇
+      if (!$('eventModal').classList.contains('hidden')) { if (e.code === 'Escape' && !$('btnEventLater').classList.contains('hidden')) $('btnEventLater').click(); return; }
       if (!$('townModal').classList.contains('hidden')) { if (e.code === 'Escape') closeTown(); return; }
       if (!$('shrineModal').classList.contains('hidden')) { if (e.code === 'Escape') $('btnShrineNo').click(); return; }
       if (!$('storyModal').classList.contains('hidden')) { if (e.code === 'Escape') closeStory(); return; }
-      if (!$('eventModal').classList.contains('hidden')) { if (e.code === 'Escape' && !$('btnEventLater').classList.contains('hidden')) $('btnEventLater').click(); return; }
       if (e.code === 'Escape' || e.code === 'KeyI' || e.code === 'KeyT') {
         if ($('classModal').classList.contains('hidden')) { $('bagModal').classList.add('hidden'); $('skillModal').classList.add('hidden'); $('rankModal').classList.add('hidden'); $('noticeModal').classList.add('hidden'); $('saveModal').classList.add('hidden'); render(); }
       }

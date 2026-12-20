@@ -3374,14 +3374,24 @@
     if (failed) s = Math.round(s / 2);
     s = Math.max(0, Math.round(s));
     const t = termOf(T0.m), grow = 1 + t * 0.15;
-    const board = D.CLASSMATES.slice(0, AC.yearClass - 1).map(c => ({ name: c.name, score: Math.round(c.power * grow * (0.8 + R()() * 0.4)) }));
+    let board;
+    if (T0.w === 'arena') {
+      // 鬥技場只算勝場：同學也照實力模擬 0～3 勝；主角打贏過的對手不可能三戰全勝；同分時主角在前
+      const beat = new Set((A ? A.res : []).map((w, i) => w ? D.ARENA.bouts[i].name : null).filter(Boolean));
+      board = D.CLASSMATES.slice(0, AC.yearClass - 1).map(c => {
+        let w = Math.max(0, Math.min(3, Math.round((c.power * (0.8 + R()() * 0.4) - 250) / 110)));
+        if (beat.has(c.name)) w = Math.min(w, 2);
+        return { name: c.name, score: w * sc.arenaWin };
+      });
+    } else board = D.CLASSMATES.slice(0, AC.yearClass - 1).map(c => ({ name: c.name, score: Math.round(c.power * grow * (0.8 + R()() * 0.4)) }));
     board.push({ name: S.p.pname || '你', me: true, score: s });
-    board.sort((a, b) => b.score - a.score);
+    board.sort((a, b) => (b.score - a.score) || ((b.me ? 1 : 0) - (a.me ? 1 : 0)));
     const rank = board.findIndex(x => x.me) + 1;
     S.cal.ranks.push({ term: t + 1, w: T0.w, score: s, rank, of: board.length, top: board.slice(0, 10) });
     log(`📋 試煉成績：${s} 分，全年級第 ${rank} 名（共 ${board.length} 人）。`, 'boss');
     beat({ k: 'trial', world: D.WORLDS[T0.w].name, score: s, rank, of: board.length, boss: T0.boss, failed: !!failed });
   }
+  E._trialScore = (T0, failed) => trialScore(T0, failed);   // 測試用
   E.ranks = () => (S.cal && S.cal.ranks) || [];
   // 學期開始：照上一次試煉的排名發核心
   function ration() {
