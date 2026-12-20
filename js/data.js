@@ -871,7 +871,18 @@
         { id: 'belfry', name: '停擺的鐘樓', see: '停了的鐘樓頂端，看得見整片霜燭山谷' }
       ]
     }
-  };
+  };  // ark M7：私下相處（化形後的契約獸、可邀的 NPC）：寢室白天晚上都行，其他地方只在晚上
+  Object.assign(D.PRIVATE.who, { xiajin: 1, bairuoheng: 1, wenhe: 1, qishuo: 1, yanhui: 1, muxingli: 1 });
+  Object.assign(D.PRIVATE.places, {
+    ac_dorm: [
+      { id: 'myroom', name: '你的寢室', see: '宿舍小院裡主角自己的小屋，窄床、書桌和一扇關得上的門，窗外是老樹的影子' },
+      { id: 'oldtree', name: '老樹下', night: true, see: '宿舍小院中央的老樹下，夜裡只有葉子的聲音，房間的燈一盞一盞熄了' }
+    ],
+    ac_lib: [{ id: 'stacks', name: '書庫深處', night: true, see: '圖書館最裡面的書架之間，燈照不到的地方，只聽得到紙頁和呼吸' }],
+    ac_class: [{ id: 'emptyclass', name: '空教室', night: true, see: '夜裡沒有人的階梯教室，黑板上還留著白天的分支圖，月光從高窗照進來' }],
+    academy: [{ id: 'belfry', name: '鐘樓頂', night: true, see: '中庭旁鐘樓的頂端，看得見整座島和霧海，風很大，沒有人會上來' }]
+  });
+
 
   D.CAMPS.abbey = {
     name: '霜燭修道院',

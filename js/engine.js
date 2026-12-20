@@ -410,7 +410,12 @@
   E.endTalk = () => { S.talk = null; };
   // 私下相處：這個人能不能邀請、這座營地有哪些私人地點
   E.canPrivate = id => !!(D.PRIVATE.who[id]) && E.inCamp();
-  E.privatePlaces = () => (E.inCamp() && D.PRIVATE.places[E.campId()]) || [];
+  E.privatePlaces = () => {
+    if (!E.inCamp()) return [];
+    // ark：學院各處的私密地點都能去（一起走過去），寢室以外只在晚上
+    if (FP.CONFIG.game === 'ark') return (D.ACADEMY_SCENES || []).flatMap(sid => D.PRIVATE.places[sid] || []).filter(pl => !pl.night || E.isNight());
+    return D.PRIVATE.places[E.campId()] || [];
+  };
   // 點帳篷（M7-4b）：灰燼哨站的帳篷可以直接邀人；列出營地裡現在能邀的人（NPC＋帶在身邊的傭兵）
   // 只算畫成大帳篷的那幾塊（連在一起 4 格以上），零星的 T 是雜物
   function tentSize(lv, x, y) {
@@ -3391,10 +3396,12 @@
     beat({ k: 'dorm', name: u.name, sp: D.CLASSES[u.cls].name, form: E.humanForm(u) ? '人形' : '獸形', aff: E.affName(u) });
     save(); return true;
   };
-  E.intimate = function (uidv) {
+  E.intimate = function (uidv, placeId) {
     const u = E.beasts().find(b => b.uid === uidv); if (!u || !E.inCamp() || !E.canIntimate(u)) return false;
-    beat({ k: 'intimate', name: u.name, sp: D.CLASSES[u.cls].name, sex: u.bsex || '' });
-    log(`🌙 你把${u.name}留在房裡。`, 'sys'); save(); return true;
+    const pls = E.privatePlaces(), pl = pls.find(o => o.id === placeId) || pls[0];
+    if (!pl) return false;
+    beat({ k: 'intimate', name: u.name, sp: D.CLASSES[u.cls].name, sex: u.bsex || '', place: pl.name, see: pl.see });
+    log(`🌙 你和${u.name}去了${pl.name}。`, 'sys'); save(); return true;
   };
   // 工坊（鐵頰）：符石做契約符
   E.craftCharm = function (t) {

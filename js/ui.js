@@ -1,7 +1,8 @@
 // fallen-panel M2 — 畫面與操作（職業、技能樹、技能特效、存檔）
 (function () {
   const FP = window.FP, D = FP.DATA, T = D.TILE, E = FP.E;
-  const ARK = FP.CONFIG.game === 'ark';
+  const ARK = FP.CONFIG.game === 'ark', CONFIG_ARK = ARK;
+  let privBeast = null;
   const $ = id => document.getElementById(id);
   const P_MS = 130, M_MS = 170;
   let VIEW = 11, HALF = 5, CS = 40, WIDE = false;
@@ -1385,7 +1386,7 @@
         const sub = `${D.EVO.stages[u.evo || 0]}・好感 ${E.affName(u)}・狂化 ${E.rageName(u)}${E.humanForm(u) ? '・人形' : ''}`;
         box.appendChild(row(`<div class="iname normal">${u.ch} ${esc(u.name)} Lv${u.lvl}</div><div class="isub">${sub}</div>`,
           btn(E.canKeep(u) ? '陪牠' : '這個月陪過了', () => E.keep(u.uid), 'ghost', !E.canKeep(u)),
-          FP.Bridge.on && E.canIntimate(u) ? btn('私下相處', () => { E.intimate(u.uid); closeTown(); FP.Bridge.send({}); }) : null,
+          FP.Bridge.on && E.canIntimate(u) ? btn('私下相處', () => { privBeast = u.uid; townTab = 'bpriv'; renderTown(); }) : null,
           u.rage && u.rage.v > 0 ? btn('安撫', () => E.soothe(u.uid), 'ghost') : null));
       }
       box.appendChild(row('<div class="iname normal">🐾 契約獸面板</div><div class="isub">餵核心、進化、契約符</div>', btn('打開', () => { closeTown(); openBeast(); })));
@@ -1447,9 +1448,17 @@
         const done = S.flags[st.flag];
         box.insertAdjacentHTML('beforeend', `<div class="qstep ${done ? 'q-done' : 'q-todo'}">${done ? '✔' : '・'} ${esc(st.text)}</div>`);
       }
+    } else if (townTab === 'bpriv') {
+      const u = E.beasts().find(b => b.uid === privBeast);
+      h(`🌙 和${u ? u.name : ''}私下相處`);
+      box.insertAdjacentHTML('beforeend', `<p class="hint">選一個只有你們兩個的地方。${E.isNight() ? '' : '白天只有寢室；其他地方要等晚上（這個月進過世界、回來以後）。'}</p>`);
+      for (const pl of E.privatePlaces())
+        box.appendChild(row(`<div class="iname normal">${esc(pl.name)}</div><div class="isub">${esc(pl.see)}</div>`,
+          btn('一起去', () => { E.intimate(privBeast, pl.id); closeTown(); FP.Bridge.send({}); })));
+      box.appendChild(btn('返回', () => { townTab = 'dorm'; renderTown(); }, 'ghost'));
     } else if (townTab === 'private') {
       h(`🌙 邀請${talkNpc.name}私下相處`);
-      box.insertAdjacentHTML('beforeend', `<p class="hint">選一個只有你們兩個人的地方。對方會照自己的個性和你們目前的關係回應，可能答應、猶豫，也可能拒絕。${E.tentCamp() ? '（也可以直接點地圖上的帳篷邀人。）' : ''}</p>`);
+      box.insertAdjacentHTML('beforeend', `<p class="hint">選一個只有你們兩個人的地方。對方會照自己的個性和你們目前的關係回應，可能答應、猶豫，也可能拒絕。${E.tentCamp() ? '（也可以直接點地圖上的帳篷邀人。）' : ''}${CONFIG_ARK && !E.isNight() ? '白天只有你的寢室；其他地方要等晚上。' : ''}</p>`);
       for (const pl of E.privatePlaces())
         box.appendChild(row(`<div class="iname normal">${esc(pl.name)}</div><div class="isub">${esc(pl.see)}</div>`,
           btn('邀請', () => { const n = Object.assign({}, talkNpc, { priv: pl }); closeTown(); openStory(n); })));

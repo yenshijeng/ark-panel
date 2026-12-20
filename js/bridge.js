@@ -37,7 +37,7 @@
       case 'month': return `【劇情】學院進入${b.label}。` + (b.trial ? `這個月是試煉（${b.trial}）。` : `探索之門開了：${b.doors}。`) + '請用一兩句帶過學院的日常變化。';
       case 'trial': return `【劇情】試煉（${b.world}）結束：主角拿到 ${b.score} 分，全年級第 ${b.rank} 名（共 ${b.of} 人）${b.failed ? '，這趟三隻都倒下了' : ''}。請演出公告板前同學們的反應。`;
       case 'dorm': return `【劇情】主角在宿舍小院陪${b.name}（${b.sp}，${b.form}，關係「${b.aff}」）待了一晚。請演出牠的反應；獸形不會說話。`;
-      case 'intimate': return `【劇情】主角邀請已經化形的${b.name}（成年人形）在宿舍房裡私下相處。依牠的個性和兩人的關係演出，雙方自願；不替主角做決定。`;
+      case 'intimate': return `【劇情】主角邀請已經化形的${b.name}（成年人形）到「${b.place || '你的寢室'}」私下相處${b.see ? '：' + b.see : ''}。那裡只有他們兩個。依牠的個性和兩人的關係演出，雙方自願；不替主角做決定。`;
       case 'sold': return `【劇情】主角把契約獸${b.name}（${b.sp}）賣給了校門外的老鼬。請演出交接的場面。`;
       case 'soul': return `【劇情】契約獸${b.name}（${b.sp}）在${b.area}死去，身體散成光，留下一顆魂核。請演出這一刻，不替主角下結論。`;
       case 'soulGone': return `【劇情】${b.name}的魂核熄滅了，再也喚不回來。`;
@@ -94,7 +94,7 @@
   B.compose = function (o) {
     const E = FP.E, beats = E.beats();
     const lines = beats.map(B.beatLine).filter(Boolean);
-    if (o.npc && o.npc.priv) lines.push(`【私下相處：${o.npc.name}】主角邀請${o.npc.name}到「${o.npc.priv.name}」，那裡只有你們兩個人。${o.text ? '主角說：' + o.text : ''}請照${o.npc.name}的個性、主角的腐化階段與兩人的關係演出回應：可以答應、猶豫或拒絕；答應的話，場景轉到那裡，不受旁人打擾。`);
+    if (o.npc && o.npc.priv) lines.push(`【私下相處：${o.npc.name}】主角邀請${o.npc.name}到「${o.npc.priv.name}」，那裡只有你們兩個人。${o.text ? '主角說：' + o.text : ''}請照${o.npc.name}的個性、${FP.CONFIG.game === 'ark' ? '兩人至今的相處' : '主角的腐化階段與兩人的關係'}演出回應：可以答應、猶豫或拒絕；答應的話，場景轉到那裡，不受旁人打擾。${FP.CONFIG.game === 'ark' ? '雙方都是成年人，一切出於自願。' : ''}`);
     else if (o.npc) lines.push(`【交談：${o.npc.name}】${o.text ? o.text : '（走過去搭話）'}`);
     else if (o.text) lines.push(o.text);
     const snap = Object.assign(E.snapshot(), { beats });
