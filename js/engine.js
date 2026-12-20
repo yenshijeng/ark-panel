@@ -464,7 +464,7 @@
     S.p.deep = Math.max(S.p.deep || 1, lv.area.mlvl);
     S.p.inTown = lv.area.type === 'camp';
     placeNpcs(lv);
-    if (FP.CONFIG.game === 'ark') placeWick(lv);
+    if (FP.CONFIG.game === 'ark') { placeWick(lv); arkEvents(lv); }
     wardenify(lv);
     if (S.p.inTown) reviveBench();
     if (S.p.inTown) { lv.seen.fill(1); refreshShop(); refreshBlack(); checkCarry(); if (lv.campId === 'oasis') { giveCure(); mineIncome(); } }
@@ -1622,7 +1622,7 @@
       if (!passable(S.lv, S.p.x, S.p.y)) { const st = (D.CAMPS[S.lv.campId] || D.CAMPS.ash).start; S.p.x = st[0]; S.p.y = st[1]; }
       for (const a of S.allies) if (!passable(S.lv, a.x, a.y)) { a.x = S.p.x; a.y = S.p.y; }
     }
-    placeNpcs(S.lv);
+    placeNpcs(S.lv); arkEvents(S.lv);
     updateFov();
     log('讀取存檔。', 'sys');
     return true;
@@ -1693,15 +1693,15 @@
   };
   E.eventDef = id => D.EVENTS[id];
   E.eventOptions = function (id) {
-    return D.EVENTS[id].opts.map((o, i) => ({ i, o })).filter(({ o }) => !o.need || !o.need.stage || CG.stage(S.p.corr) >= o.need.stage);
+    return D.EVENTS[id].opts.map((o, i) => ({ i, o })).filter(({ o }) => !o.need || ((!o.need.stage || CG.stage(S.p.corr) >= o.need.stage) && (!o.need.cores || coreTotal() >= o.need.cores)));
   };
   E.chooseEvent = function (i) {
     const ev = E.eventHere(); if (!ev) return false;
     const def = D.EVENTS[ev.id], o = def.opts[i];
-    if (!o || (o.need && o.need.stage && CG.stage(S.p.corr) < o.need.stage)) return false;
+    if (!o || (o.need && o.need.stage && CG.stage(S.p.corr) < o.need.stage) || (o.need && o.need.cores && coreTotal() < o.need.cores)) return false;
     ev.used = true;
     const f = o.fx || {}, p = S.p;
-    beat({ k: 'event', id: ev.id, title: def.title, choice: !!def.choice, pick: o.t, area: S.lv.area.name });
+    beat({ k: 'event', id: ev.id, title: def.title, choice: !!def.choice, pick: o.t, area: S.lv.area.name, ...(FP.CONFIG.game === 'ark' ? { see: def.text.replace(/\n/g, ''), res: o.ai || o.d || '' } : {}) });
     if (o.log) log(o.log, def.choice ? 'boss' : 'sys');
     if (f.flag) S.flags[f.flag] = true;
     if (def.choice) S.flags[ev.id + '_done'] = true;
@@ -1709,6 +1709,11 @@
     if (f.skillPts) { p.skillPts += f.skillPts; p.bonusSkill = (p.bonusSkill || 0) + f.skillPts; log(`獲得 ${f.skillPts} 點技能點。`, 'sys'); }
     if (f.attrPts) { p.attrPts += f.attrPts; p.bonusAttr = (p.bonusAttr || 0) + f.attrPts; log(`獲得 ${f.attrPts} 點屬性點。`, 'sys'); }
     if (f.gold) { S.gold += f.gold; }
+    if (f.core) { const id = 'core_' + (ev.br || R().pick(D.BRANCH_IDS)) + '_' + coreTier(S.lv.area.mlvl); for (let k = 0; k < f.core; k++) S.p.bag.push(mat(id)); stackMats(); log(`💎 拿到 ${f.core} 顆${D.MATS[id].name}。`, 'loot'); }
+    if (f.rage && S.p.rage) { const r = RG.add(S.p.rage, f.rage); log(`⚠ ${S.p.name}的狂化 +${f.rage}${r.to > r.from ? `，升到「${D.RAGE.stages[r.to]}」` : ''}。`, 'warn'); }
+    if (f.pay) { const n = payCores(f.pay); log(`你交出了 ${n} 顆核心。`, 'sys'); }
+    if (ev.id === 'qs_core') S.flags.qs_done = true;
+    if (ev.id === 'wh_hurt') { S.flags.wh_done = true; S.flags.wh_pending = false; }
     if (f.carry) S.flags.c1_due = S.turn + f.carry;
     if (f.corr) E.addCorruption(f.corr);
     if (f.bounty) E.addBounty(f.bounty, def.title.replace(/^抉擇.　/, ''));
@@ -3041,6 +3046,8 @@
         ...(u.main ? { br: D.BRANCHES[u.main].name } : {}), ...(i === 0 && !E.inCamp() ? { out: true } : {}), ...(u.down ? { down: true } : {}), intimate: E.canIntimate(u) }));
       if (S.ext.pend) o.pend = S.ext.pend.name + '（剛締約、還在等主角決定）';
       if (E.souls().length) o.souls = E.souls().map(x => x.u.name).join('、') + '（魂核）';
+      const dn = Object.keys(D.ARK_FLAG_TXT || {}).filter(k => S.flags[k]).map(k => D.ARK_FLAG_TXT[k]);
+      if (dn.length) o.done = dn;
       return o;
     };
   }
@@ -3167,6 +3174,39 @@
     let bi = -1, bd = -1;
     for (let i = 0; i < lv.w * lv.h; i++) if (lv.map[i] === T.FLOOR && lv.dist[i] > bd) { bd = lv.dist[i]; bi = i; }
     if (bi >= 0) placeItem(bi % lv.w, (bi / lv.w) | 0, { kind: 'mat', item: mat('wick') });
+  }
+
+  // ark M7：第二學期的兩個劇情事件（祁朔搶核心、小雪受重傷）。事件點放在地圖上，踩到就跳抉擇
+  function arkEvents(lv) {
+    if (FP.CONFIG.game !== 'ark' || !lv || !S.cal) return;
+    const C = S.cal, T0 = S.trip;
+    // 祁朔：第一學年第 5～7 月，第一次進系世界的入口那一層；放在離入口大約四成遠的地上
+    if (C.y === 1 && C.m >= 5 && C.m <= 7 && T0 && !T0.trial && !S.flags.qs_done && !lv.event) {
+      const W = D.WORLDS[T0.w];
+      if (W && W.kind === 'branch' && lv.id === W.entry && lv.dist) {
+        let mx = 0; for (let i = 0; i < lv.w * lv.h; i++) if (lv.map[i] === T.FLOOR && lv.dist[i] > mx && lv.dist[i] < 1e6) mx = lv.dist[i];
+        const want = Math.max(6, Math.round(mx * 0.4)); let bi = -1, bd = 1e9;
+        for (let i = 0; i < lv.w * lv.h; i++) {
+          if (lv.map[i] !== T.FLOOR || !(lv.dist[i] < 1e6)) continue;
+          const x = i % lv.w, y = (i / lv.w) | 0; if (monAt(lv, x, y)) continue;
+          const d = Math.abs(lv.dist[i] - want); if (d < bd) { bd = d; bi = i; }
+        }
+        if (bi >= 0) { lv.event = { id: 'qs_core', x: bi % lv.w, y: (bi / lv.w) | 0, used: false, br: W.br }; log('🐅 前面好像有人。', 'floor'); }
+      }
+    }
+    // 小雪：第 8 月試煉結束後，在中庭等主角（結束這個月之前一定要處理）
+    if (lv.campId === 'academy') {
+      if (S.flags.wh_pending && !S.flags.wh_done) { if (!lv.event || lv.event.id !== 'wh_hurt' || lv.event.used) lv.event = { id: 'wh_hurt', x: 5, y: 7, used: false }; }
+      else if (lv.event && lv.event.id === 'wh_hurt') lv.event = null;
+    }
+  }
+  E._arkEvents = () => arkEvents(S.lv);
+  const coreTotal = () => S.p.bag.reduce((n, b) => n + (b.kind === 'mat' && /^core_/.test(b.id) ? b.n : 0), 0);
+  function payCores(n) {   // 交出 n 顆核心：先給階數低、數量多的
+    const list = S.p.bag.filter(b => b.kind === 'mat' && /^core_/.test(b.id)).sort((a, b) => (D.MATS[a.id].clv - D.MATS[b.id].clv) || (b.n - a.n));
+    let paid = 0;
+    for (const b of list) while (paid < n && b.n > 0 && takeMat(b.id)) paid++;
+    return paid;
   }
 
   // ---- 鬥技場（試煉 3）：同學的獸隊 3 隻、一次上場 1 隻 ----
@@ -3320,6 +3360,7 @@
       if (lost) log(`這趟撿到的核心掉了一半（${lost} 顆）。`, 'warn');
     }
     if (T0.trial) trialScore(T0, failed);
+    if (T0.trial && T0.m === 8 && S.cal && S.cal.y === 1 && !S.flags.wh_done) { S.flags.wh_pending = true; log('🐇 溫禾抱著小雪在中庭等你，牠傷得很重。', 'boss'); }
   }
   function trialScore(T0, failed) {
     const sc = AC.score, A = S.arena;
@@ -3360,13 +3401,15 @@
     const C = S.cal;
     if (!C || !E.inCamp()) return false;
     if (C.yearEnd) return false;
+    if (S.flags.wh_pending && !S.flags.wh_done) { log('🐇 溫禾還抱著小雪在中庭等你。先去見她（踩上 🐇）。', 'warn'); return false; }
+    if (S.flags.wh_saved && !S.flags.wh_gift) { S.flags.wh_gift = true; S.p.bag.push(mat('charm1')); stackMats(); log('🐇 溫禾塞給你一張契約符・初：「謝謝你救了小雪。這是我第一次自己做的……做得有點歪。」', 'loot'); }
     if (!C.done) log('這個月沒有進世界就過去了。', 'warn');
     E.monthTick();
     C.m++;
     if (C.m > AC.months) { yearEnd(); save(); return true; }
     genDoors();
     if (mInTerm(C.m) === 1) ration();
-    placeNpcs(S.lv);
+    placeNpcs(S.lv); arkEvents(S.lv);
     log(`📅 ${E.cal().label}。${C.trial ? '這個月是試煉：' + D.WORLDS[C.trial].name + '。' : '探索之門開了 ' + C.doors.length + ' 道。'}`, 'sys');
     beat({ k: 'month', label: E.cal().label, trial: C.trial ? D.WORLDS[C.trial].name : '', doors: C.doors.map(w => D.WORLDS[w].name).join('、') });
     save(); return true;

@@ -15,7 +15,7 @@
   const ARK_BIG = ['hatch', 'firstNight', 'evolve', 'trial', 'soul', 'revive', 'rebirth', 'yearEnd', 'intimate', 'arena'];
   const arkLen = big => big ? '這一輪正文寫 1500–1900 字：多寫場景細節、角色的動作與對白、契約獸的反應，但不替主角推進。'
     : '這一輪正文寫 1100–1500 字：多寫場景細節、角色的動作與對白、契約獸的反應，但不替主角推進。';
-  const isBig = beats => (beats || []).some(b => ARK_BIG.includes(b.k) && (b.k !== 'evolve' || b.human));
+  const isBig = beats => (beats || []).some(b => (ARK_BIG.includes(b.k) && (b.k !== 'evolve' || b.human)) || (b.k === 'event' && b.choice));
   const TAILF = big => FP.CONFIG.game === 'ark' ? TAIL_ARK.replace(/）$/, arkLen(big) + '）') : TAIL0;
   const B = FP.Bridge = {
     on: window.parent !== window,
@@ -32,7 +32,7 @@
         : b.win === undefined ? `【劇情】鬥技場第 ${b.bout} 場開始，對手是同學${b.foe}（打法：${b.style}；獸隊：${b.team}）。請演出入場與對手的一句話，不描寫勝負。`
         : b.win ? `【劇情】主角在鬥技場第 ${b.bout} 場贏了${b.foe}。請演出${b.foe}輸了之後的反應。` : `【劇情】主角在鬥技場第 ${b.bout} 場輸給了${b.foe}（${b.why || '倒下'}）。請演出輸了之後的場面，不替主角下結論。`;
       case 'area': return `【劇情】第一次踏入${b.area}。` + (b.see ? `主角會看見：${b.see}（只描寫看見，不替主角下結論）。` : '');
-      case 'event': return b.choice ? `【抉擇】${b.title}：主角已經選了「${b.pick}」。請直接演出主角這麼做的當下與結果，不要再讓主角選一次。` : `【劇情】${b.title}（${b.area}）。`;
+      case 'event': return b.choice ? `【抉擇】${b.title}${b.see ? '（' + b.see.replace(/[（）]/g, '') + '）' : ''}：主角已經選了「${b.pick}」${b.res ? '，結果：' + b.res.replace(/。$/, '') : ''}。請直接演出主角這麼做的當下與結果，不要再讓主角選一次。` : `【劇情】${b.title}（${b.area}）。`;
       case 'boss': return `【劇情】${b.name}倒下了（${b.area}）。` + (b.see ? `這一幕要寫出：${b.see}。` : '');
       case 'death': return `【劇情】在${b.area}倒下${b.by ? '（' + b.by + '）' : ''}，醒來時回到了營地。`;
       case 'corr': return `【劇情】腐化加深：${b.from}→${b.to}。`;
@@ -103,7 +103,7 @@
     if (o.npc && o.npc.priv) lines.push(`【私下相處：${o.npc.name}】主角邀請${o.npc.name}到「${o.npc.priv.name}」，那裡只有你們兩個人。${o.text ? '主角說：' + o.text : ''}請照${o.npc.name}的個性、${FP.CONFIG.game === 'ark' ? '兩人至今的相處' : '主角的腐化階段與兩人的關係'}演出回應：可以答應、猶豫或拒絕；答應的話，場景轉到那裡，不受旁人打擾。${FP.CONFIG.game === 'ark' ? '雙方都是成年人，一切出於自願。' : ''}`);
     else if (o.npc) lines.push(`【交談：${o.npc.name}】${o.text ? o.text : '（走過去搭話）'}`);
     else if (o.text) lines.push(o.text);
-    const snap = Object.assign(E.snapshot(), { beats });
+    const snap = Object.assign(E.snapshot(), { beats: beats.map(b => b.see || b.res ? Object.fromEntries(Object.entries(b).filter(([k]) => k !== 'see' && k !== 'res')) : b) });   // 情況與結果已經寫在下面那行，狀態裡不重複
     if (o.npc) snap.npc = { name: o.npc.name, title: o.npc.title || '', line: o.npc.line || '' };
     if (o.npc && o.npc.priv) snap.npc.private = { place: o.npc.priv.name, see: o.npc.priv.see };
     // 狀態放前面、主角的行動放最後：實測（Sonnet 4.5）狀態放在最後時，AI 會把整則當成設定，只回「OK」
