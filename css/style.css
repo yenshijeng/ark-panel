@@ -689,3 +689,9 @@ body.tx .cell.door { box-shadow: inset 0 0 0 2px rgba(255,214,140,.55), 0 0 10px
 /* ark M7：學院的晚上——畫面暗一點、偏藍 */
 body.night #tiles { filter: brightness(.62) saturate(.8) hue-rotate(-12deg); transition: filter .6s; }
 body.night #world::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 50%, rgba(255,210,140,.10), rgba(20,30,70,.28) 70%); }
+
+/* ark M7：事件點（祁朔、溫禾）要看得到：學院手繪圖上也要閃，下面標名字 */
+body.tx #tiles.campart .cell.event, .cell.event[data-lb] { font-size: calc(var(--cs) * 0.78); background-color: rgba(255, 120, 80, .28); box-shadow: 0 0 0 2px rgba(255, 170, 110, .85), 0 0 14px rgba(255, 140, 90, .9); border-radius: 50%; animation: evpulse 1.2s infinite alternate; }
+.cell.event[data-lb]::after { content: attr(data-lb); position: absolute; top: 100%; left: 50%; transform: translateX(-50%); white-space: nowrap;
+  font-size: max(10px, calc(var(--cs) * 0.3)); line-height: 1.3; color: #ffe2c4; background: rgba(0, 0, 0, .6); padding: 0 5px; border-radius: 4px; text-shadow: 0 1px 2px #000; pointer-events: none; z-index: 3; }
+body.night .cell.event { filter: brightness(1.6); }

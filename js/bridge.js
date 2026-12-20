@@ -34,14 +34,14 @@
       case 'area': return `【劇情】第一次踏入${b.area}。` + (b.see ? `主角會看見：${b.see}（只描寫看見，不替主角下結論）。` : '');
       case 'event': return b.choice ? `【抉擇】${b.title}${b.see ? '（' + b.see.replace(/[（）]/g, '') + '）' : ''}：主角已經選了「${b.pick}」${b.res ? '，結果：' + b.res.replace(/。$/, '') : ''}。請直接演出主角這麼做的當下與結果，不要再讓主角選一次。` : `【劇情】${b.title}（${b.area}）。`;
       case 'boss': return `【劇情】${b.name}倒下了（${b.area}）。` + (b.see ? `這一幕要寫出：${b.see}。` : '');
-      case 'death': return `【劇情】在${b.area}倒下${b.by ? '（' + b.by + '）' : ''}，醒來時回到了營地。`;
+      case 'death': return `【劇情】在${b.area}倒下${b.by ? '（' + b.by + '）' : ''}，醒來時回到了${FP.CONFIG.game === 'ark' ? '學院' : '營地'}。`;
       case 'corr': return `【劇情】腐化加深：${b.from}→${b.to}。`;
       case 'bounty': return `【劇情】主角在沉沙商都的懸賞從「${b.from}」變成「${b.to}」。城裡的人會照新的懸賞對待主角。`;
       case 'kira': return `【劇情】以女王的血封印第二封印時，綺菈自己做了決定：${b.see} 請照這個結果演出，讓這是她自己的選擇，主角不能替她決定。`;
       case 'chend': return `【章末】第 ${b.ch} 章結束。`;
       case 'evolve': return `【劇情】主角的契約獸${b.name}（${b.sp}）進化成了「${b.stage}」${b.br ? '，主系是' + b.br : ''}。` + (b.human ? '這是牠第一次化形：光散去後，牠以人形（保留物種的耳、尾或羽等特徵，成年外表）站在主角面前，第一次能用人話和主角說話。請演出這一刻，讓牠自己開口，不替主角回應。' : '請演出進化當下牠外形與氣息的變化。');
       case 'month': return `【劇情】學院進入${b.label}。` + (b.trial ? `這個月是試煉（${b.trial}）。` : `探索之門開了：${b.doors}。`) + '請用一兩句帶過學院的日常變化。';
-      case 'trial': return `【劇情】試煉（${b.world}）結束：主角拿到 ${b.score} 分，全年級第 ${b.rank} 名（共 ${b.of} 人）${b.failed ? '，這趟三隻都倒下了' : ''}。請演出公告板前同學們的反應。`;
+      case 'trial': return `【劇情】試煉（${b.world}）結束：主角拿到 ${b.score} 分，全年級第 ${b.rank} 名（共 ${b.of} 人）${b.failed ? '，這趟帶去的契約獸全都倒下了' : ''}。請演出公告板前同學們的反應。`;
       case 'dorm': return `【劇情】主角在宿舍小院陪${b.name}（${b.sp}，${b.form}，關係「${b.aff}」）待了一晚。請演出牠的反應；獸形不會說話。`;
       case 'intimate': return `【劇情】主角邀請已經化形的${b.name}（成年人形）到「${b.place || '你的寢室'}」私下相處${b.see ? '：' + b.see : ''}。那裡只有他們兩個。依牠的個性和兩人的關係演出，雙方自願；不替主角做決定。`;
       case 'sold': return `【劇情】主角把契約獸${b.name}（${b.sp}）賣給了校門外的老鼬。請演出交接的場面。`;

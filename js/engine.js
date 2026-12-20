@@ -3191,7 +3191,7 @@
           const x = i % lv.w, y = (i / lv.w) | 0; if (monAt(lv, x, y)) continue;
           const d = Math.abs(lv.dist[i] - want); if (d < bd) { bd = d; bi = i; }
         }
-        if (bi >= 0) { lv.event = { id: 'qs_core', x: bi % lv.w, y: (bi / lv.w) | 0, used: false, br: W.br }; log('🐅 前面好像有人。', 'floor'); }
+        if (bi >= 0) lv.event = { id: 'qs_core', x: bi % lv.w, y: (bi / lv.w) | 0, used: false, br: W.br };
       }
     }
     // 小雪：第 8 月試煉結束後，在中庭等主角（結束這個月之前一定要處理）
@@ -3347,6 +3347,7 @@
     C.done = true;
     enterLevel(entry, 'wp');
     log(`🚪 你推開了「${D.WORLDS[w].name}」的門${trial ? '（試煉：全年級同時進場，最深處有首領）' : ''}。`, 'sys');
+    if (S.lv.event && S.lv.event.id === 'qs_core' && !S.lv.event.used) log('🐅 遠處好像有人，還有老虎的低吼。', 'floor');
     save(); return true;
   };
   function coreCounts() { const o = {}; for (const b of S.p.bag) if (b.kind === 'mat' && /^core_/.test(b.id)) o[b.id] = (o[b.id] || 0) + b.n; return o; }

@@ -530,6 +530,9 @@
       const c = tileCache[i];
       if (c.cls !== cls) { tiles[i].className = cls; c.cls = cls; }
       if (c.txt !== txt) { tiles[i].textContent = txt; c.txt = txt; }
+      // ark M7：事件點下面標出是誰（地圖上很容易漏看）
+      const elb = lv.event && !lv.event.used && lv.event.x + lv.event.y * lv.w === i && lv.seen[i] ? (D.EVENTS[lv.event.id].lb || '') : '';
+      if ((c.elb || '') !== elb) { if (elb) tiles[i].dataset.lb = elb; else delete tiles[i].dataset.lb; c.elb = elb; }
     }
 
     // 傳送點：看過才顯示；營地一律啟動，其他地方要先踩過才亮
