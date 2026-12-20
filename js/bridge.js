@@ -137,6 +137,15 @@
   B.post = post;
 
   // 開新對話：開場白之後沒有任何訊息、而存檔已經跟 AI 講過話 → 問玩家要接續還是開新局（等 3 秒，避免頁面還沒載完就誤判）
+  // DS 偶爾把標籤吐壞，正文出現「【夏hc-d">【夏槿】」：劇情頁顯示前把殘渣拿掉
+  const GARBLE = /【[^【】<>\n]{0,10}?-?[a-z]{1,3}["'”]>(?=【)/g;
+  function unGarble(v) {
+    if (typeof v === 'string') return v.replace(GARBLE, '').replace(/(^|[^\w])hc-[a-z]+["'”]>/g, '$1');
+    if (Array.isArray(v)) return v.map(unGarble);
+    if (v && typeof v === 'object') { const o = {}; for (const k in v) o[k] = unGarble(v[k]); return o; }
+    return v;
+  }
+  B.unGarble = unGarble;
   let askT = 0, asked = false;
   function askCheck() {
     if (B.items.length) { clearTimeout(askT); askT = 0; asked = false; return; }
@@ -146,7 +155,7 @@
   window.addEventListener('message', e => {
     const d = e.data;
     if (!d || d.lt !== 1 || e.source !== window.parent) return;
-    if (d.t === 'hist') { B.items = d.items || []; askCheck(); if (FP.E.aiAff) FP.E.aiAff(B.items); if (typeof d.busy === 'boolean') B.busy = d.busy; if (!B.busy && /回覆中/.test(B.note)) B.note = ''; changed(); }
+    if (d.t === 'hist') { B.items = unGarble(d.items || []); askCheck(); if (FP.E.aiAff) FP.E.aiAff(B.items); if (typeof d.busy === 'boolean') B.busy = d.busy; if (!B.busy && /回覆中/.test(B.note)) B.note = ''; changed(); }
     else if (d.t === 'busy') { B.busy = !!d.on; if (!B.busy && /回覆中/.test(B.note)) B.note = ''; changed(); }
     else if (d.t === 'fillres') { if (d.s && d.s !== '已送出') { B.note = d.s; B.busy = false; } changed(); }
     else if (d.t === 'consumed') { FP.E.clearBeats(); if (FP.E.markTalked) FP.E.markTalked(); armSig = ''; changed(); }

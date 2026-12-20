@@ -65,6 +65,14 @@ with sync_playwright() as p:
     check('可以結束這個月了，溫禾送契約符・初 ' + str((r['ok2'], r['m'], r['charm'])), r['ok2'] and r['m'] == 9 and r['charm'] == 1)
     check('done 記得救了小雪、收到謝禮 ' + str(r['done']), any('救活' in x for x in r['done']) and any('契約符' in x for x in r['done']))
     check('給 AI 的抉擇行寫出小雪的情況與結果 ' + r['ln'][:40], '小雪' in r['ln'] and '給她 3 顆核心' in r['ln'] and '撐過了這一晚' in r['ln'] and '。。' not in r['ln'])
+    r = ev("""(()=>{const E=FP.E,S=E.state(),out={};for(const k of ['wh_saved','wh_partial','wh_lost']){S.flags.wh_saved=S.flags.wh_partial=S.flags.wh_lost=false;S.flags[k]=true;
+      for(const night of [false,true]){S.cal.done=night;for(const sid of FP.DATA.ACADEMY_SCENES){E.goScene(sid==='academy'?'camp':sid);const n=E.npcs().find(x=>x.id==='wenhe');if(n)out[k+(night?'夜':'日')]=E.npcLine(n);}}}
+      S.flags.wh_partial=S.flags.wh_lost=false;S.flags.wh_saved=true;return out})()""")
+    W = ev("FP.DATA.WENHE_AFTER")
+    check('小雪的事之後溫禾的台詞跟著選擇變 ' + str(r), all(r[k + t] in W[k] for k in W for t in '日夜'))
+    # DS 偶爾吐壞的標籤，劇情頁會清掉
+    g = ev("""FP.Bridge.unGarble([{blocks:[{k:'d',t:'【夏hc-d">【夏槿】「喏。」'},{k:'d',t:'【穆星-d">【穆星禮】「……」'},{k:'p',t:'他用 hc-d 這個詞'}]}])[0].blocks.map(b=>b.t)""")
+    check('劇情頁清掉吐壞的標籤 ' + str(g), g == ['【夏槿】「喏。」', '【穆星禮】「……」', '他用 hc-d 這個詞'])
     b.close()
 srv.shutdown()
 check('沒有錯誤 ' + str(errs[:3]), not errs)

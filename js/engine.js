@@ -399,7 +399,10 @@
   E.goScene = id => { if (!E.inCamp() || !D.AREAS[id] || D.AREAS[id].type !== 'camp') return false; enterLevel(id); save(); return true; };   // 測試與除錯用：直接換到學院的某個場景
   E.npcs = () => (S.lv.npcs || []).filter(npcShown);
   E.inCamp = () => !!(S.lv && S.lv.area.type === 'camp');
-  const arkLines = n => (E.isNight() && D.NIGHT_LINES && D.NIGHT_LINES[n.id]) || n.lines;   // 晚上換了位置的人說晚上的話
+  const arkLines = n => {
+    if (n.id === 'wenhe' && D.WENHE_AFTER && S.flags) for (const k of ['wh_saved', 'wh_partial', 'wh_lost']) if (S.flags[k]) return D.WENHE_AFTER[k];   // 小雪的事之後
+    return (E.isNight() && D.NIGHT_LINES && D.NIGHT_LINES[n.id]) || n.lines;
+  };   // 晚上換了位置的人說晚上的話
   E.npcLine = n => FP.CONFIG.game === 'ark' ? arkLines(n)[((S.cal ? S.cal.m : 1) - 1) % arkLines(n).length] : n.lines[Math.min(CG.stage(S.p.corr), n.lines.length - 1)];
   // 撞到 NPC 或倉庫箱：設定 S.talk，畫面據此打開服務
   E.interactAt = function (x, y) {
