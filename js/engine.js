@@ -398,26 +398,29 @@
     return { name: o.name, who: o.who, sen: SEN(), beast: F.beast, bname: F.bname };
   };
   const fillSen = a => a && a.map(t => t.replace(/\{sen\}/g, SEN()));
+  // 學年換人設：第二學年起套 D.Y2_NPC，第三學年再套 D.Y3_NPC（at／nightAt 可以換位置，svc 可以換服務）
   function yearNpc(n) {
-    const o = S.cal && S.cal.y >= 2 && D.Y2_NPC && D.Y2_NPC[n.id];
-    if (!o) return n;
-    const r = Object.assign({}, n);
-    if (o.title) r.title = o.title;
-    if (o.lines) r.lines = o.lines;
-    if (o.night) r.nightLines = o.night;
-    if (o.cond) r.cond = o.cond;
+    const y = (S.cal && S.cal.y) || 1;
+    let r = n;
+    [[2, D.Y2_NPC], [3, D.Y3_NPC]].forEach(([yy, T]) => {
+      const o = y >= yy && T && T[n.id]; if (!o) return;
+      r = Object.assign({}, r);
+      for (const k of ['title', 'lines', 'cond', 'svc', 'at', 'nightAt']) if (o[k]) r[k] = o[k];
+      if (o.night) r.nightLines = o.night;
+    });
     return r;
   }
   function freshmanNpc() {
     const f = E.freshman(), FN = D.FRESHMAN_NPC;
-    return { id: D.FRESHMAN.id, name: f.name, ch: FN.ch, svc: FN.svc, title: `${f.name}　一年級新生（你的${f.who}）`,
-      lines: fillSen(FN.lines), nightLines: fillSen(FN.nightLines) };
+    const y3 = S.cal && S.cal.y >= 3;
+    return { id: D.FRESHMAN.id, name: f.name, ch: FN.ch, svc: FN.svc, title: `${f.name}　${y3 ? '二年級' : '一年級新生'}（你的${f.who}）`,
+      lines: fillSen(y3 && FN.lines3 || FN.lines), nightLines: fillSen(y3 && FN.nightLines3 || FN.nightLines) };
   }
   function sceneNpcs(cid) {
     const night = E.isNight(), out = [];
     for (const sid of D.ACADEMY_SCENES || []) for (const n of (D.CAMPS[sid] || {}).npcs || []) {
-      const nt = night && D.NIGHT[n.id], at = nt ? nt : [sid, n.x, n.y];
-      if (at[0] === cid) out.push(Object.assign(yearNpc(n), { x: at[1], y: at[2] }));
+      const yn = yearNpc(n), nt = night && (yn.nightAt || D.NIGHT[n.id]), at = nt ? nt : (yn.at || [sid, n.x, n.y]);
+      if (at[0] === cid) out.push(Object.assign({}, yn, { x: at[1], y: at[2] }));
     }
     if (S.cal && S.cal.y === 2 && D.QINYU_NPC) {   // 秦嶼：第二學年第 1～4 月（第 5 月起「已提前畢業」）
       const Q = D.QINYU_NPC, at = night ? Q.night : Q.day;
@@ -3512,6 +3515,7 @@
     genDoors();
     if (mInTerm(C.m) === 1) ration();
     if (C.y === 2) y2Month(C.m);
+    if (C.y === 3) y3Month(C.m);
     placeNpcs(S.lv); arkEvents(S.lv);
     log(`📅 ${E.cal().label}。${C.trial ? '這個月是試煉：' + D.WORLDS[C.trial].name + '。' : '探索之門開了 ' + C.doors.length + ' 道。'}`, 'sys');
     beat({ k: 'month', label: E.cal().label, trial: C.trial ? D.WORLDS[C.trial].name : '', doors: C.doors.map(w => D.WORLDS[w].name).join('、') });
@@ -3532,6 +3536,9 @@
     if (m === 9 && S.flags.qs_gone) { log('📋 公告板：「二年級　祁朔　已提前畢業。」排行榜上，他的名字被劃掉了。', 'boss'); beat({ k: 'notice', txt: '公告板上二年級祁朔的名字被劃掉了，寫著「已提前畢業」；他的床鋪已經收乾淨' }); }
     if (m === 10) log('📖 白若蘅託人傳話：這兩個月，晚上到圖書館一趟。', 'sys');
   }
+  // 第三學年的月初公告（Y3-M4 補主線事件）
+  function y3Month(m) {
+  }
   // 進入下一學年：月份歸 1、名次另存、開學前夜（第二學年：去碼頭接新生）
   E.canNextYear = () => !!(S.cal && S.cal.yearEnd && S.cal.y < (AC.maxYear || 1));
   E.nextYear = function () {
@@ -3548,6 +3555,11 @@
       const f = E.freshman();
       log(`🏮 開學前夜，學院叫你去碼頭接新生。你提著燈站在一年前夏槿等你的位置，霧裡的渡船靠岸——你叫出了一個陌生人的名字：「${f.name}」。`, 'boss');
       beat({ k: 'dock', y: C.y, fresh: f.name, who: f.who, sen: f.sen, fb: f.beast });
+    }
+    if (C.y === 3) {
+      S.flags.y3_open = true;
+      log('🎓 第三學年開學典禮。三年級第一次坐在大禮堂前排，院方說：「畢業典禮上，契約交還給學院，獸由方舟照顧。這是學院最高的榮譽。」', 'boss');
+      beat({ k: 'y3open', y: C.y, pres: S.flags.qs_gone ? '' : '祁朔' });
     }
     placeNpcs(S.lv); arkEvents(S.lv);
     log(`📅 ${E.cal().label}。探索之門開了 ${C.doors.length} 道。`, 'sys');

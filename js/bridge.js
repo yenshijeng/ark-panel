@@ -12,7 +12,7 @@
   const TAIL_ARK = '（以上是面板狀態，下面是主角這一輪的行動。請直接用劇情回應：純演出，不寫數值、獎勵、物品；不替主角做決定；交談時由那位角色回應主角。契約獸在獸形時不會說人話、完全不涉及親密；化形後一律是成年人。某隻契約獸對主角的感情這一輪明顯變好或變壞時，在正文最後一段的句尾寫〔好感:牠的名字＋〕或〔好感:牠的名字－〕，每隻最多一次，沒有變化就不寫。）';
   // ark：每回合附上字數（卡片設定裡寫字數沒用，DS 只照每回合的提醒；實測會比要求少寫約兩成，所以目標寫高一點）
   // 大事件（破殼、第一夜、化形、試煉結果、魂核、畢業典禮…）寫長一點。這句也不能有全形右括號
-  const ARK_BIG = ['hatch', 'firstNight', 'evolve', 'trial', 'soul', 'revive', 'rebirth', 'yearEnd', 'intimate', 'arena', 'dock'];
+  const ARK_BIG = ['hatch', 'firstNight', 'evolve', 'trial', 'soul', 'revive', 'rebirth', 'yearEnd', 'intimate', 'arena', 'dock', 'y3open'];
   const arkLen = big => big ? '這一輪正文寫 1500–1900 字：多寫場景細節、角色的動作與對白、契約獸的反應，但不替主角推進。'
     : '這一輪正文寫 1100–1500 字：多寫場景細節、角色的動作與對白、契約獸的反應，但不替主角推進。';
   const isBig = beats => (beats || []).some(b => (ARK_BIG.includes(b.k) && (b.k !== 'evolve' || b.human)) || (b.k === 'event' && b.choice));
@@ -51,6 +51,7 @@
       case 'revive': return `【劇情】主角用魂燈芯喚回了${b.name}（${b.sp}），牠記得一切。請演出重逢。`;
       case 'rebirth': return `【劇情】${b.name}（${b.sp}）的魂核在孵化廊重新變成蛋，破殼後是幼體，不記得學過的招式，卻記得主角。`;
       case 'yearEnd': return '【劇情】' + (((FP.DATA.YEAR_END || {})[b.y] || {}).ai || '第 ' + b.y + ' 學年結束。請演出學年最後一晚。');
+      case 'y3open': return `【劇情】第三學年開學典禮。三年級第一次被叫到大禮堂前排，院方光明正大地說明畢業典禮的流程：典禮上三年級把契約交還給學院，獸「由方舟照顧」，這是學院最高的榮譽。主角坐在去年白若蘅坐的位置；新的學生會長是穆星禮${b.pres ? '；祁朔坐在主角旁邊' : ''}。請演出典禮和之後的夜晚：同學們的反應、主角的獸聽到「交還」兩個字時的樣子。主角已經見過牧場外圍的圍欄，但還不知道方舟是什麼、獸會被帶去哪裡、畢業的人去了哪裡——這一年才會慢慢查明，不要說破。`;
       case 'dock': return `【劇情】第${b.y === 2 ? '二' : b.y}學年開學前夜。學院派主角去碼頭接新生：主角提著燈，站在一年前學姊夏槿等主角的位置（夏槿已經不在了）。霧裡沒有船夫的渡船靠岸，下船的是新生${b.fresh}，主角的${b.who}，懷裡抱著剛破殼的${b.fb}，叫主角「${b.sen}」。請演出主角叫出對方名字、接人、帶路回學院的那段夜路；主角怎麼對待新生由主角決定。`;
       case 'affUp': return `【劇情】${b.name}（${b.sp}）對主角的感情變成了「${b.stage}」。請在這一輪自然地演出一個看得出變化的小動作${b.human ? '或一句話' : '（獸形不會說話）'}。`;
       case 'rage': return `【劇情】${b.name}（${b.sp}）吃了太多不合的核心，狂化到了「${b.stage}」：眼神發紅、不太聽話。請演出牠的異狀，不要寫成牠傷害主角。`;
@@ -88,6 +89,7 @@
       case 'rebirth': return b.name + '重生';
       case 'yearEnd': return '第 ' + b.y + ' 學年結束';
       case 'dock': return '去碼頭接新生';
+      case 'y3open': return '三年級的開學典禮';
       case 'affUp': return b.name + '：' + b.stage;
       case 'rage': return b.name + '狂化：' + b.stage;
       case 'release': return '放生' + b.name;
