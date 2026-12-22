@@ -1762,6 +1762,7 @@
     if (ev.id === 'qs_core') S.flags.qs_done = true;
     if (ev.id === 'wh_hurt') { S.flags.wh_done = true; S.flags.wh_pending = false; }
     if (ev.id === 'qs_letter') S.flags.qs_pending = false;
+    if (ev.id === 'xj_fox') S.flags.fox_seen = true;
     if (ev.id === 'qs_letter' && S.flags.qs_stay) log('祁朔把推薦信揉成一團：「……這次算我欠你。」', 'sys');
     if (f.carry) S.flags.c1_due = S.turn + f.carry;
     if (f.corr) E.addCorruption(f.corr);
@@ -3240,6 +3241,8 @@
       const W = D.WORLDS[T0.w], ent = W && W.layers && T0.layer ? W.layers[T0.layer] : W && W.entry;
       if (W && W.kind === 'branch' && lv.id === ent && lv.dist) { const at = farFloor(lv); if (at) lv.event = { id: 'qy_charm', x: at[0], y: at[1], used: false }; }
     }
+    // 牧場外圍：最深處的圍欄裡是夏槿的白狐（離入口約七成遠）
+    if (lv.id === 'ranch_t' && !S.flags.xj_fox_done && !lv.event && lv.dist) { const at = farFloor(lv, 0.7); if (at) lv.event = { id: 'xj_fox', x: at[0], y: at[1], used: false }; }
     const here = (cid, id, x, y, on) => {   // 學院裡的事件點：on 成立就放，不成立就收
       if (lv.campId !== cid) return;
       if (on) { if (!lv.event || lv.event.id !== id) { const at = floorNear(lv, x, y); if (at) lv.event = { id, x: at[0], y: at[1], used: false }; } }
@@ -3256,9 +3259,9 @@
   }
   E._arkEvents = () => arkEvents(S.lv);
   // 離入口大約四成遠的地板（不站在怪物上）
-  function farFloor(lv) {
+  function farFloor(lv, ratio) {
     let mx = 0; for (let i = 0; i < lv.w * lv.h; i++) if (lv.map[i] === T.FLOOR && lv.dist[i] > mx && lv.dist[i] < 1e6) mx = lv.dist[i];
-    const want = Math.max(6, Math.round(mx * 0.4)); let bi = -1, bd = 1e9;
+    const want = Math.max(6, Math.round(mx * (ratio || 0.4))); let bi = -1, bd = 1e9;
     for (let i = 0; i < lv.w * lv.h; i++) {
       if (lv.map[i] !== T.FLOOR || !(lv.dist[i] < 1e6)) continue;
       const x = i % lv.w, y = (i / lv.w) | 0; if (monAt(lv, x, y)) continue;
@@ -3384,7 +3387,7 @@
     if (mInTerm(m) === 1) C.need = shuffle(BRANCH_W());
     if (isTrialM(m)) {
       const kind = ((AC.trialsByYear || {})[C.y] || AC.trials)[termOf(m)];
-      C.trial = kind === 'arena' ? 'arena' : shuffle(BRANCH_W())[0];
+      C.trial = kind === 'arena' || kind === 'ranch' ? kind : shuffle(BRANCH_W())[0];
       C.doors = [C.trial];
       return;
     }
@@ -3441,6 +3444,11 @@
     }
     if (T0.trial) trialScore(T0, failed);
     if (T0.trial && T0.m === 8 && S.cal && S.cal.y === 1 && !S.flags.wh_done) { S.flags.wh_pending = true; log('🐇 溫禾抱著小雪在中庭等你，牠傷得很重。', 'boss'); }
+    if (T0.w === 'ranch' && !S.flags.xj_fox_done) {   // 沒走到最深處也會在回程經過
+      S.flags.xj_fox_done = true; S.flags.fox_seen = true;
+      log('🦊 回程經過最深處的圍欄時，裡面有一隻白狐站了起來，對你叫了一聲。那是夏槿的狐狸。', 'boss');
+      beat({ k: 'notice', txt: '主角在牧場外圍的回程，經過最深處的圍欄：裡面是夏槿的白狐，尾巴多了好幾條、脖子上掛著沒有字的牌子；牠認得主角，站起來叫了一聲。圍欄打不開' });
+    }
     if (T0.trial && T0.m === 8 && S.cal && S.cal.y === 2 && !S.flags.qs_letter_done) { S.flags.qs_pending = true; log('🐅 祁朔在中庭揮著一封信，好像在等你。', 'boss'); }
   }
   function trialScore(T0, failed) {
