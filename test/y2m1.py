@@ -15,6 +15,7 @@ with sync_playwright() as p:
     pg.goto('http://127.0.0.1:8786/index.html'); pg.wait_for_timeout(1200)
     pg.locator('.classcard').nth(4).click(); pg.fill('#idName', '嵐'); pg.click('#btnStartGame'); pg.wait_for_timeout(600)
     ev = pg.evaluate
+    ev("FP.DATA.ACADEMY.maxYear=2")   # 上架版關著第二學年，測試時打開
     ev("FP.Bridge.on=true;window.__sent=[];FP.Bridge.send=o=>{window.__sent.push(FP.Bridge.compose(o||{}).text);FP.E.clearBeats();return true}")
 
     # 1. 走到第一學年第 12 月結束

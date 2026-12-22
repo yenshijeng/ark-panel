@@ -62,34 +62,34 @@
              see: '地下病房一排排的床，床單底下隆起人形；走廊盡頭有一盞還亮著的燈',
              monsters: ['ghost', 'bedthing', 'headnurse'], up: 'hp_f' },
     // ---- Y2-M2：系世界第 2 層（第二學年）。layer：第幾層 ----
-    zb_f2: { id: 'zb_f2', world: 'zb', layer: 2, name: '喪屍圍城・淪陷的醫學中心', type: 'field', style: 'city', w: 40, h: 30, mlvl: 9, gen: { wall: 0.40 },
+    zb_f2: { id: 'zb_f2', world: 'zb', layer: 2, name: '喪屍圍城・淪陷的醫學中心', type: 'field', style: 'city', w: 40, h: 30, mlvl: 7, gen: { wall: 0.40 },
              see: '醫學中心的前廣場停滿翻倒的救護車，玻璃門上用血寫著「隔離區」，走廊深處有東西在尖叫',
              monsters: ['surgeonZ', 'isoZ', 'isoZ', 'screamer', 'cubZb2'], up: 'camp', side: 'zb_d2', wp: true },
-    zb_d2: { id: 'zb_d2', world: 'zb', layer: 2, name: '醫學中心・手術樓層', type: 'dungeon', style: 'crypt', w: 32, h: 24, mlvl: 11, dens: 2.0,
+    zb_d2: { id: 'zb_d2', world: 'zb', layer: 2, name: '醫學中心・手術樓層', type: 'dungeon', style: 'crypt', w: 32, h: 24, mlvl: 9, dens: 2.0,
              see: '一整層的手術室，無影燈還亮著，手術台上的東西全都坐了起來', trialBoss: 'deanZ',
              monsters: ['surgeonZ', 'isoZ', 'screamer'], up: 'zb_f2' },
-    dn_f2: { id: 'dn_f2', world: 'dn', layer: 2, name: '恐龍島・火山谷地', type: 'field', style: 'sand', w: 40, h: 30, mlvl: 9, gen: { wall: 0.38, quick: 0.04 },
+    dn_f2: { id: 'dn_f2', world: 'dn', layer: 2, name: '恐龍島・火山谷地', type: 'field', style: 'sand', w: 40, h: 30, mlvl: 7, gen: { wall: 0.38, quick: 0.04 },
              see: '谷地裡冒著硫磺煙，黑色的岩漿河從山腳流過，天上灰燼像雪一樣落下',
              monsters: ['lavaHorn', 'ashPtero', 'raptorLead', 'raptorLead', 'cubDn2'], up: 'camp', side: 'dn_d2', wp: true },
-    dn_d2: { id: 'dn_d2', world: 'dn', layer: 2, name: '火山谷地・熔岩洞', type: 'dungeon', style: 'mine', w: 32, h: 24, mlvl: 11, dens: 2.0,
+    dn_d2: { id: 'dn_d2', world: 'dn', layer: 2, name: '火山谷地・熔岩洞', type: 'dungeon', style: 'mine', w: 32, h: 24, mlvl: 9, dens: 2.0,
              see: '洞壁被熔岩照得通紅，地面燙得冒煙，深處傳來比暴牙更沉的腳步聲', trialBoss: 'volcTyrant',
              monsters: ['lavaHorn', 'ashPtero', 'raptorLead'], up: 'dn_f2' },
-    sh_f2: { id: 'sh_f2', world: 'sh', layer: 2, name: '深海郵輪・淹水的客艙', type: 'field', style: 'canal', w: 40, h: 30, mlvl: 10, gen: { wall: 0.42, water: 0.30 },
+    sh_f2: { id: 'sh_f2', world: 'sh', layer: 2, name: '深海郵輪・淹水的客艙', type: 'field', style: 'canal', w: 40, h: 30, mlvl: 8, gen: { wall: 0.42, water: 0.30 },
              see: '客艙走廊淹到膝蓋，水面漂著行李箱和房卡，遠處的宴會廳還有音樂在響',
              monsters: ['jellyCrew', 'jellyCrew', 'eels', 'band', 'cubSh2'], up: 'camp', side: 'sh_d2', wp: true },
-    sh_d2: { id: 'sh_d2', world: 'sh', layer: 2, name: '淹水的客艙・宴會廳', type: 'dungeon', style: 'well', w: 32, h: 24, mlvl: 12, dens: 2.0,
+    sh_d2: { id: 'sh_d2', world: 'sh', layer: 2, name: '淹水的客艙・宴會廳', type: 'dungeon', style: 'well', w: 32, h: 24, mlvl: 10, dens: 2.0,
              see: '水淹到桌面的宴會廳，水晶吊燈還在搖，舞台上有人在唱歌', trialBoss: 'singer',
              monsters: ['jellyCrew', 'eels', 'band'], up: 'sh_f2' },
-    sp_f2: { id: 'sp_f2', world: 'sp', layer: 2, name: '太空站異形・蟲巢化的實驗艙', type: 'field', style: 'palace', w: 40, h: 30, mlvl: 10, gen: { wall: 0.44 },
+    sp_f2: { id: 'sp_f2', world: 'sp', layer: 2, name: '太空站異形・蟲巢化的實驗艙', type: 'field', style: 'palace', w: 40, h: 30, mlvl: 8, gen: { wall: 0.44 },
              see: '實驗艙的牆整片被半透明的膜蓋住，膜底下的燈一明一滅，像在呼吸',
              monsters: ['parasci', 'cocoon', 'hunterBug', 'hunterBug', 'cubSp2'], up: 'camp', side: 'sp_d2', wp: true },
-    sp_d2: { id: 'sp_d2', world: 'sp', layer: 2, name: '實驗艙・隔離培養室', type: 'dungeon', style: 'abbey', w: 32, h: 24, mlvl: 12, dens: 2.0,
+    sp_d2: { id: 'sp_d2', world: 'sp', layer: 2, name: '實驗艙・隔離培養室', type: 'dungeon', style: 'abbey', w: 32, h: 24, mlvl: 10, dens: 2.0,
              see: '培養槽一排排破著，標籤上寫著「07」的那一槽是空的', trialBoss: 'exp07',
              monsters: ['parasci', 'cocoon', 'hunterBug'], up: 'sp_f2' },
-    mc_f2: { id: 'mc_f2', world: 'mc', layer: 2, name: '機械廢墟・失控的自動化城', type: 'field', style: 'yard', w: 40, h: 30, mlvl: 10, gen: { wall: 0.36 },
+    mc_f2: { id: 'mc_f2', world: 'mc', layer: 2, name: '機械廢墟・失控的自動化城', type: 'field', style: 'yard', w: 40, h: 30, mlvl: 8, gen: { wall: 0.36 },
              see: '沒有人的街道上，紅綠燈照常切換，清掃機排成一列在掃同一塊地，天上有無人機在巡',
              monsters: ['sweeper', 'sweeper', 'drone', 'signal', 'cubMc2'], up: 'camp', side: 'mc_d2', wp: true },
-    mc_d2: { id: 'mc_d2', world: 'mc', layer: 2, name: '自動化城・中控大樓', type: 'dungeon', style: 'mine', w: 32, h: 24, mlvl: 12, dens: 2.0,
+    mc_d2: { id: 'mc_d2', world: 'mc', layer: 2, name: '自動化城・中控大樓', type: 'dungeon', style: 'mine', w: 32, h: 24, mlvl: 10, dens: 2.0,
              see: '大樓裡每一面螢幕都在播同一段廣播：「市民請留在室內」', trialBoss: 'cityCore',
              monsters: ['sweeper', 'drone', 'signal'], up: 'mc_f2' },
     arena: { id: 'arena', world: 'arena', name: '鬥技場', type: 'field', style: 'ruin', w: 22, h: 16, mlvl: 1, noCore: true, arena: true, safe: 0, gen: { wall: 0.12 },
@@ -896,7 +896,7 @@
     trials: ['branch', 'branch', 'arena'],   // 第 4、8、12 月：系世界加強版、系世界加強版、鬥技場
     trialsByYear: { 2: ['branch', 'branch', 'branch'] },   // Y2-M5 把第二學年第 12 月換成牧場外圍
     maxYear: 1,                              // 目前開放到第幾學年（第二學年做完改 2）
-    auxYearUp: 6,                            // 輔助世界（迷霧森林、古代遺跡、廢棄醫院）每高一個學年，怪物 +6 級
+    auxYearUp: 4,                            // 輔助世界（迷霧森林、古代遺跡、廢棄醫院）每高一個學年，怪物 +4 級
     oldXp: { mul: 0.5 },                     // 舊淺層（比這學年開到的層淺）：經驗只給一半
     soulLeft: 3,                             // 魂核：接下來 3 次進世界內帶回魂燈芯
     guidanceXp: 0.5,                         // 柯以南的個別指導（每學期一次）：在場的獸得到下一級所需經驗的一半

@@ -3009,7 +3009,7 @@
     fx({ k: 'area', cells: [[p.x, p.y]], c: 'holy' });
     log(`🌟 ${p.name}進化成了「${ev.name}」！${ev.pickMain ? `主系：${D.BRANCHES[p.main].name}。` : ''}${ev.pickSub && p.sub ? `副系：${D.BRANCHES[p.sub].name}。` : ''}屬性提升、多 1 技能點。`, 'lvl');
     if (ev.to === D.EVO.humanForm) log(`光散去之後，站在你面前的是一個人形——${D.CLASSES[p.cls].desc.replace(/^.*?化形後是/, '帶著').replace(/。$/, '')}。`, 'lvl');
-    beat({ k: 'evolve', name: p.name, sp: D.CLASSES[p.cls].name, stage: ev.name, br: p.main ? D.BRANCHES[p.main].name : '', human: ev.to === D.EVO.humanForm });
+    beat({ k: 'evolve', name: p.name, sp: D.CLASSES[p.cls].name, stage: ev.name, br: p.main ? D.BRANCHES[p.main].name : '', human: ev.to === D.EVO.humanForm, to: ev.to });
     save(); return true;
   };
   E.humanForm = u => (ensureBeast(u || S.p).evo || 0) >= D.EVO.humanForm;

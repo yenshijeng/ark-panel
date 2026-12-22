@@ -15,6 +15,7 @@ with sync_playwright() as p:
     pg.goto('http://127.0.0.1:8789/index.html'); pg.wait_for_timeout(1200)
     pg.locator('.classcard').nth(4).click(); pg.fill('#idName', '嵐'); pg.click('#btnStartGame'); pg.wait_for_timeout(600)
     ev = pg.evaluate
+    ev("FP.DATA.ACADEMY.maxYear=2")   # 上架版關著第二學年，測試時打開
     ev("FP.Bridge.on=true;FP.Bridge.send=o=>{FP.E.clearBeats();return true}")
 
     # 1. 資料完整
@@ -38,7 +39,7 @@ with sync_playwright() as p:
     go = lambda w, layer='undefined', m=2: ev(f"(()=>{{const E=FP.E,S=E.state();if(!E.inCamp()){{S.wps.push('camp');E.useWaypoint('camp');}}E.goScene('camp');S.cal.m={m};S.cal.done=false;S.cal.doors=['{w}'];E.enterDoor('{w}',{layer});return [S.lv.id,S.lv.area.mlvl,S.lv.mons.length]}})()")
     for w, f in [('zb', 'zb_f2'), ('dn', 'dn_f2'), ('sh', 'sh_f2'), ('sp', 'sp_f2'), ('mc', 'mc_f2')]:
         r = go(w)
-        check(f'第二學年進{w}＝第 2 層 {r}', r[0] == f and r[1] >= 9 and r[2] > 5)
+        check(f'第二學年進{w}＝第 2 層 {r}', r[0] == f and r[1] >= 7 and r[2] > 5)
         r = ev("(()=>{const E=FP.E,S=E.state(),a=S.lv.area;return E._getLevel(a.side).mons.length})()")
         check(f'  {w} 第 2 層的地城能生成、有怪物', r > 5)
     r = go('zb', 1)
@@ -48,13 +49,13 @@ with sync_playwright() as p:
     # 4. 第二學年的試煉＝第 2 層地城加強版＋首領
     r = ev("""(()=>{const E=FP.E,S=E.state();S.wps.push('camp');E.useWaypoint('camp');E.goScene('camp');S.cal.m=4;S.cal.done=false;S.cal.trial='sp';S.cal.doors=['sp'];
       E.enterDoor('sp');return [S.lv.id,S.lv.area.mlvl,(S.lv.mons.find(m=>m.boss)||{}).type]})()""")
-    check('第二學年第 4 月試煉：太空站第 2 層＋實驗體 07 ' + str(r), r == ['sp_t2', 14, 'exp07'])
+    check('第二學年第 4 月試煉：太空站第 2 層＋實驗體 07 ' + str(r), r == ['sp_t2', 12, 'exp07'])
 
     # 5. 輔助世界跟著學年變強；存讀檔後還是
     r = go('mist')
-    check('第二學年的迷霧森林怪物 +6 級 ' + str(r), r[0] == 'mist' and r[1] == 7 and all(x == 7 for x in ev("FP.E.state().lv.mons.map(m=>m.mlvl)")))
+    check('第二學年的迷霧森林怪物 +4 級 ' + str(r), r[0] == 'mist' and r[1] == 5 and all(x == 5 for x in ev("FP.E.state().lv.mons.map(m=>m.mlvl)")))
     r = ev("(()=>{const E=FP.E;E.load(E.serialize());return [E.state().lv.id,E.state().lv.area.mlvl,E.cal().y]})()")
-    check('存讀檔後迷霧森林還是 7 級 ' + str(r), r == ['mist', 7, 2])
+    check('存讀檔後迷霧森林還是 5 級 ' + str(r), r == ['mist', 5, 2])
 
     # 6. 舊淺層的經驗打折
     r = ev("(()=>{const E=FP.E,S=E.state(),t=S.trip;const o=[];for(const [w,l] of [['zb',1],['zb',2],['mist',0]]){S.trip={w,layer:l};o.push(E._oldXp({mlvl:3,xp:100}))}S.trip=t;return o})()")
