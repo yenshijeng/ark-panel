@@ -1370,8 +1370,8 @@
         const top = E.worldLayer(d.id), A0 = W.layers && D.AREAS[W.layers[top]];
         const where = !d.trial && A0 && top > 1 ? `第 ${top} 層：${esc(A0.name.split('・')[1] || A0.name)}　` : '';
         const bs = [btn(top > 1 && !d.trial ? '推開（第 ' + top + ' 層）' : '推開', () => { closeTown(); act(() => E.enterDoor(d.id)); })];
-        if (!d.trial && top > 1) bs.push(btn('第 1 層', () => { closeTown(); act(() => E.enterDoor(d.id, 1)); }));
-        box.appendChild(row(`<div class="iname ${d.trial ? 'unique' : 'normal'}">🚪 ${esc(d.name)}</div><div class="isub">${where}${sub}${bs.length > 1 ? '。第 1 層是舊淺層，經驗比較少' : ''}</div>`, ...bs));
+        if (!d.trial) for (let L = top - 1; L >= 1; L--) bs.push(btn('第 ' + L + ' 層', () => { closeTown(); act(() => E.enterDoor(d.id, L)); }));
+        box.appendChild(row(`<div class="iname ${d.trial ? 'unique' : 'normal'}">🚪 ${esc(d.name)}</div><div class="isub">${where}${sub}${bs.length > 1 ? '。比第 ' + top + ' 層淺的是舊淺層，經驗比較少' : ''}</div>`, ...bs));
       }
     } else if (townTab === 'board') {
       const c = E.cal(), R = E.ranks();
