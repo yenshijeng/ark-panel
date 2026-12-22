@@ -93,34 +93,34 @@
              see: '大樓裡每一面螢幕都在播同一段廣播：「市民請留在室內」', trialBoss: 'cityCore',
              monsters: ['sweeper', 'sweeper', 'drone', 'signal'], up: 'mc_f2' },
     // ---- Y3-M2：系世界第 3 層（第三學年）----
-    zb_f3: { id: 'zb_f3', world: 'zb', layer: 3, name: '喪屍圍城・病毒源頭的地下研究所', type: 'field', style: 'city', w: 40, h: 30, mlvl: 12, gen: { wall: 0.42 },
+    zb_f3: { id: 'zb_f3', world: 'zb', layer: 3, name: '喪屍圍城・病毒源頭的地下研究所', type: 'field', style: 'city', w: 40, h: 30, mlvl: 11, gen: { wall: 0.42 },
              see: '醫學中心底下還有一層：通風管裡結著黃色的膜，防疫部隊的封鎖線拉了三道，最後一道是從裡面拉的',
              monsters: ['labZ', 'labZ', 'hazmatZ', 'virusSac', 'cubZb3'], up: 'camp', side: 'zb_d3', wp: true },
-    zb_d3: { id: 'zb_d3', world: 'zb', layer: 3, name: '地下研究所・零號隔離室', type: 'dungeon', style: 'crypt', w: 32, h: 24, mlvl: 14, dens: 2.0,
+    zb_d3: { id: 'zb_d3', world: 'zb', layer: 3, name: '地下研究所・零號隔離室', type: 'dungeon', style: 'crypt', w: 32, h: 24, mlvl: 13, dens: 2.0,
              see: '最深處的隔離室門上貼著「0」，玻璃從裡面被抓得全是白痕；牆上的病毒樣本一格一格都空了', trialBoss: 'patientZero',
              monsters: ['labZ', 'hazmatZ', 'virusSac'], up: 'zb_f3' },
-    dn_f3: { id: 'dn_f3', world: 'dn', layer: 3, name: '恐龍島・暴君的巢穴', type: 'field', style: 'sand', w: 40, h: 30, mlvl: 12, gen: { wall: 0.36, quick: 0.04 },
+    dn_f3: { id: 'dn_f3', world: 'dn', layer: 3, name: '恐龍島・暴君的巢穴', type: 'field', style: 'sand', w: 40, h: 30, mlvl: 11, gen: { wall: 0.36, quick: 0.04 },
              see: '火山口底下是一整片被踩平的盆地，到處是碎蛋殼和啃乾淨的骨頭，比暴牙更大的腳印一路通往洞窟',
              monsters: ['rexPup', 'rexPup', 'armorAnk', 'nestPtero', 'cubDn3'], up: 'camp', side: 'dn_d3', wp: true },
-    dn_d3: { id: 'dn_d3', world: 'dn', layer: 3, name: '暴君的巢穴・產卵洞', type: 'dungeon', style: 'mine', w: 32, h: 24, mlvl: 14, dens: 2.0,
+    dn_d3: { id: 'dn_d3', world: 'dn', layer: 3, name: '暴君的巢穴・產卵洞', type: 'dungeon', style: 'mine', w: 32, h: 24, mlvl: 13, dens: 2.0,
              see: '洞底堆著比人還高的蛋，有幾顆已經裂開；黑暗裡有東西在呼吸，每呼一口，洞壁上的灰就落一次', trialBoss: 'tyrantMother',
              monsters: ['rexPup', 'armorAnk', 'nestPtero'], up: 'dn_f3' },
-    sh_f3: { id: 'sh_f3', world: 'sh', layer: 3, name: '深海郵輪・沉入海溝的船底', type: 'field', style: 'canal', w: 40, h: 30, mlvl: 13, gen: { wall: 0.42, water: 0.32 },
+    sh_f3: { id: 'sh_f3', world: 'sh', layer: 3, name: '深海郵輪・沉入海溝的船底', type: 'field', style: 'canal', w: 40, h: 30, mlvl: 12, gen: { wall: 0.42, water: 0.32 },
              see: '郵輪斷成兩截卡在海溝邊上，船底的貨艙裡沒有光，只有遠處一盞一盞會動的小燈',
              monsters: ['lantern', 'lantern', 'boneCrab', 'abyssTent', 'cubSh3'], up: 'camp', side: 'sh_d3', wp: true },
-    sh_d3: { id: 'sh_d3', world: 'sh', layer: 3, name: '沉入海溝的船底・龍骨', type: 'dungeon', style: 'well', w: 32, h: 24, mlvl: 15, dens: 2.0,
+    sh_d3: { id: 'sh_d3', world: 'sh', layer: 3, name: '沉入海溝的船底・龍骨', type: 'dungeon', style: 'well', w: 32, h: 24, mlvl: 14, dens: 2.0,
              see: '船的龍骨一路伸進海溝，骨頭上纏滿了比船還粗的觸手；有什麼東西用整艘船當殼', trialBoss: 'trenchLord',
              monsters: ['lantern', 'boneCrab', 'abyssTent'], up: 'sh_f3' },
-    sp_f3: { id: 'sp_f3', world: 'sp', layer: 3, name: '太空站異形・女王巢室', type: 'field', style: 'palace', w: 40, h: 30, mlvl: 13, gen: { wall: 0.44 },
+    sp_f3: { id: 'sp_f3', world: 'sp', layer: 3, name: '太空站異形・女王巢室', type: 'field', style: 'palace', w: 40, h: 30, mlvl: 12, gen: { wall: 0.44 },
              see: '整座太空站的核心艙被掏空，蟲巢從地板一路長到穹頂，空氣又熱又濕，到處都是產卵囊在跳',
              monsters: ['swarmer', 'swarmer', 'soldierBug', 'eggSac', 'cubSp3'], up: 'camp', side: 'sp_d3', wp: true },
-    sp_d3: { id: 'sp_d3', world: 'sp', layer: 3, name: '女王巢室・王座', type: 'dungeon', style: 'abbey', w: 32, h: 24, mlvl: 15, dens: 2.0,
+    sp_d3: { id: 'sp_d3', world: 'sp', layer: 3, name: '女王巢室・王座', type: 'dungeon', style: 'abbey', w: 32, h: 24, mlvl: 14, dens: 2.0,
              see: '巢室正中央有一具比艙門還高的身體，腹部一直在動；所有的蟲都朝著那裡跪伏', trialBoss: 'queen',
              monsters: ['swarmer', 'soldierBug', 'eggSac'], up: 'sp_f3' },
-    mc_f3: { id: 'mc_f3', world: 'mc', layer: 3, name: '機械廢墟・主機核心', type: 'field', style: 'yard', w: 40, h: 30, mlvl: 13, gen: { wall: 0.38 },
+    mc_f3: { id: 'mc_f3', world: 'mc', layer: 3, name: '機械廢墟・主機核心', type: 'field', style: 'yard', w: 40, h: 30, mlvl: 12, gen: { wall: 0.38 },
              see: '城市的地底是一整片伺服器陣列，冷卻管像河一樣流過，牆上的指示燈排成看不懂的字',
              monsters: ['repairSpider', 'dataGhost', 'dataGhost', 'firewall', 'cubMc3'], up: 'camp', side: 'mc_d3', wp: true },
-    mc_d3: { id: 'mc_d3', world: 'mc', layer: 3, name: '主機核心・運算室', type: 'dungeon', style: 'mine', w: 32, h: 24, mlvl: 15, dens: 2.0,
+    mc_d3: { id: 'mc_d3', world: 'mc', layer: 3, name: '主機核心・運算室', type: 'dungeon', style: 'mine', w: 32, h: 24, mlvl: 14, dens: 2.0,
              see: '運算室的正中央懸著一顆不停轉動的球，每轉一圈，城市裡就有一盞燈熄掉', trialBoss: 'mainframe',
              monsters: ['repairSpider', 'dataGhost', 'firewall'], up: 'mc_f3' },
     // ---- Y2-M5：第二學年末的試煉「牧場外圍」（學院後門外，方舟的船身上）----
@@ -138,8 +138,8 @@
     const a = D.AREAS[id];
     if (!a.trialBoss) continue;
     const tid = id.replace(/_d(\d?)$/, '_t$1');
-    const deep = !!a.layer;   // 第二、三學年的試煉（第 2、3 層）：只 +1 級、精英 15%（Y2 實測：+2 級、25% 精英幾乎每次全倒）
-    D.AREAS[tid] = Object.assign({}, a, { id: tid, name: a.name + '（試煉）', mlvl: a.mlvl + D.TRIAL.mlvlUp - (deep ? 1 : 0),
+    const deep = !!a.layer;   // 第二學年的試煉（第 2 層）+1 級；第三學年（第 3 層）跟地城同級（Y3-M3：第 4 月剛升三年級的試煉 4 局全倒）：只 +1 級、精英 15%（Y2 實測：+2 級、25% 精英幾乎每次全倒）
+    D.AREAS[tid] = Object.assign({}, a, { id: tid, name: a.name + '（試煉）', mlvl: a.mlvl + D.TRIAL.mlvlUp - (a.layer >= 3 ? 2 : deep ? 1 : 0),
       boss: a.trialBoss, trial: true, up: 'camp', wp: true, elite: deep ? 0.15 : 0.25 });
   }
   // 世界（M4 開門、圖鑑用）
@@ -1638,7 +1638,7 @@
   D.EVO = {
     stages: ['幼體', '成長體', '化形體', '完全體', '究極體'],
     // need[i]＝進化到第 i 階的條件；cores＝任意核心總數，main＝主系核心數，aff＝好感
-    need: [null, { lvl: 6, cores: 5 }, { lvl: 11, main: 15, aff: 50 }, { lvl: 20, main: 30 }, { lvl: 28, main: 50 }],
+    need: [null, { lvl: 6, cores: 5 }, { lvl: 11, main: 15, aff: 50 }, { lvl: 20, main: 30 }, { lvl: 24, main: 45, year: 3 }],   // 究極體（第三學年才開放）Y3-M3：Lv28／主系 50 → Lv24／主系 45（三學年自動試玩 8 局年底 23～29 級、中位數 24；主系 45～113）
     attr: [0, 4, 10, 18, 28],          // 每項屬性的加成
     tierStage: [0, 1, 1, 2, 3, 4],     // 分支技能 tier → 需要的階段
     subMax: 2,                         // 副系只能學到第 2 層

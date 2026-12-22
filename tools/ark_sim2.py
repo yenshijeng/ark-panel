@@ -70,7 +70,7 @@ function runMonth(){
   if(E.state().flags.wh_pending||E.state().flags.qs_pending){ E.goScene('camp'); const ev=E.state().lv.event; if(ev){ const q0=E.state().p; q0.x=ev.x; q0.y=ev.y; E.chooseEvent(E.eventOptions(ev.id)[0].i); } }
   E.guide(); for(const u of E.beasts()) E.keep(u.uid); E.endMonth();
   const q=E.state().p, R=E.ranks(), last=R[R.length-1];
-  return Object.assign(r,{lvl:q.lvl,clv:S.ext.clv,carried:cores,fed:cm.fed,evo:cm.evo,stage:D.EVO.stages[q.evo],main:q.main||'',mainN:q.main?q.bc[q.main]:0,cores:q.cores,aff:q.aff,rage:Math.round(q.rage.v),miss:E.evoCheck(q).miss.join('、'),rank:c.trial&&last?last.rank:''});
+  return Object.assign(r,{lvl:q.lvl,clv:S.ext.clv,carried:cores,fed:cm.fed,evo:cm.evo,stage:D.EVO.stages[q.evo],main:q.main||'',mainN:q.main?q.bc[q.main]:0,cores:q.cores,aff:q.aff,rage:Math.round(q.rage.v),miss:(E.evoCheck(q).miss||['已是最終階']).join('、'),rank:c.trial&&last?last.rank:''});
 }
 D.ACADEMY.maxYear=2;
 const out=[]; for(let i=0;i<12;i++) out.push(runMonth());

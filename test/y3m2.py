@@ -24,7 +24,7 @@ with sync_playwright() as p:
         for(const id of [W.layers[3],W.layers[3].replace('_f3','_d3'),W.trials[3]]){const a=D.AREAS[id];if(!a){bad.push('缺區域 '+id);continue}
           for(const m of a.monsters)if(!D.MONSTERS[m])bad.push(id+' 缺怪物 '+m);
           if(a.boss&&!D.MONSTERS[a.boss])bad.push(id+' 缺首領 '+a.boss);}
-        const t=D.AREAS[W.trials[3]];if(!t.boss||!t.trial||t.mlvl!==D.AREAS[W.layers[3].replace('_f3','_d3')].mlvl+1)bad.push(w+' 試煉設定');
+        const t=D.AREAS[W.trials[3]];if(!t.boss||!t.trial||t.mlvl!==D.AREAS[W.layers[3].replace('_f3','_d3')].mlvl)bad.push(w+' 試煉設定');
         const f=D.AREAS[W.layers[3]];if(f.side!==w+'_d3'||!f.see)bad.push(w+' 野外');
         const cubs=f.monsters.filter(m=>D.MONSTERS[m].wild);if(cubs.length!==1||D.MONSTERS[cubs[0]].born!==W.br)bad.push(w+' 變種幼體');}
       return bad})()""")
@@ -40,7 +40,7 @@ with sync_playwright() as p:
     check('已在第三學年', ev("FP.E.cal().y") == 3)
     for w, f in [('zb', 'zb_f3'), ('dn', 'dn_f3'), ('sh', 'sh_f3'), ('sp', 'sp_f3'), ('mc', 'mc_f3')]:
         r = go(w)
-        check(f'第三學年進{w}＝第 3 層 {r}', r[0] == f and r[1] >= 12 and r[2] > 5)
+        check(f'第三學年進{w}＝第 3 層 {r}', r[0] == f and r[1] >= 11 and r[2] > 5)
         r = ev("(()=>{const E=FP.E,S=E.state(),a=S.lv.area;return E._getLevel(a.side).mons.length})()")
         check(f'  {w} 第 3 層的地城能生成、有怪物', r > 5)
     r = go('zb', 2)
@@ -52,7 +52,7 @@ with sync_playwright() as p:
     # 4. 第二學年的試煉＝第 2 層地城加強版＋首領
     r = ev("""(()=>{const E=FP.E,S=E.state();S.wps.push('camp');E.useWaypoint('camp');E.goScene('camp');S.cal.m=4;S.cal.done=false;S.cal.trial='sp';S.cal.doors=['sp'];
       E.enterDoor('sp');return [S.lv.id,S.lv.area.mlvl,(S.lv.mons.find(m=>m.boss)||{}).type]})()""")
-    check('第三學年第 4 月試煉：太空站第 3 層＋女王 ' + str(r), r == ['sp_t3', 16, 'queen'])
+    check('第三學年第 4 月試煉：太空站第 3 層＋女王 ' + str(r), r == ['sp_t3', 14, 'queen'])
 
     # 5. 輔助世界跟著學年變強；存讀檔後還是
     r = go('mist')

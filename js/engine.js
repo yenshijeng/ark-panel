@@ -3000,6 +3000,7 @@
     if (nd.cores && u.cores < nd.cores) miss.push(`核心 ${u.cores}/${nd.cores}`);
     if (nd.main && (!u.main || (u.bc[u.main] || 0) < nd.main)) miss.push(`主系核心 ${u.main ? u.bc[u.main] || 0 : 0}/${nd.main}`);
     if (nd.aff && u.aff < nd.aff) miss.push(`好感 ${u.aff}/${nd.aff}（${D.AFF.stages[2]}）`);
+    if (nd.year && (!S.cal || S.cal.y < nd.year)) miss.push(`第 ${nd.year} 學年才開放`);
     if (RG.stage(u.rage) >= 3) miss.push('狂化失控中');
     return { ok: !miss.length, to: nx, name: D.EVO.stages[nx], miss, pickMain: nx === 1, pickSub: nx === 2 && !u.sub };
   };
