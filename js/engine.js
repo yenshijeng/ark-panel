@@ -405,6 +405,7 @@
     if (o.title) r.title = o.title;
     if (o.lines) r.lines = o.lines;
     if (o.night) r.nightLines = o.night;
+    if (o.cond) r.cond = o.cond;
     return r;
   }
   function freshmanNpc() {
@@ -417,6 +418,10 @@
     for (const sid of D.ACADEMY_SCENES || []) for (const n of (D.CAMPS[sid] || {}).npcs || []) {
       const nt = night && D.NIGHT[n.id], at = nt ? nt : [sid, n.x, n.y];
       if (at[0] === cid) out.push(Object.assign(yearNpc(n), { x: at[1], y: at[2] }));
+    }
+    if (S.cal && S.cal.y === 2 && D.QINYU_NPC) {   // 秦嶼：第二學年第 1～4 月（第 5 月起「已提前畢業」）
+      const Q = D.QINYU_NPC, at = night ? Q.night : Q.day;
+      if (at[0] === cid) out.push(Object.assign({}, Q, { x: at[1], y: at[2] }));
     }
     if (S.flags && S.flags.y2_dock && D.FRESHMAN_NPC) {
       const at = night ? D.FRESHMAN_NPC.night : D.FRESHMAN_NPC.day;
@@ -1741,9 +1746,11 @@
     if (!o || (o.need && o.need.stage && CG.stage(S.p.corr) < o.need.stage) || (o.need && o.need.cores && coreTotal() < o.need.cores)) return false;
     ev.used = true;
     const f = o.fx || {}, p = S.p;
-    beat({ k: 'event', id: ev.id, title: def.title, choice: !!def.choice, pick: o.t, area: S.lv.area.name, ...(FP.CONFIG.game === 'ark' ? { see: def.text.replace(/\n/g, ''), res: o.ai || o.d || '' } : {}) });
+    const aiTxt = o.aiIf ? (S.flags[o.aiIf.flag] ? o.ai : o.aiIf.else) : o.ai;   // 看旗標換結果
+    beat({ k: 'event', id: ev.id, title: def.title, choice: !!def.choice, pick: o.t, area: S.lv.area.name, ...(FP.CONFIG.game === 'ark' ? { see: def.text.replace(/\n/g, ''), res: aiTxt || o.d || '' } : {}) });
     if (o.log) log(o.log, def.choice ? 'boss' : 'sys');
     if (f.flag) S.flags[f.flag] = true;
+    if (f.flagIf) S.flags[S.flags[f.flagIf.flag] ? f.flagIf.then : f.flagIf.else] = true;
     if (def.choice) S.flags[ev.id + '_done'] = true;
     if (f.hpMax) { p.bonusHp = (p.bonusHp || 0) + f.hpMax; recalc(); p.hp = Math.min(S.st.maxhp, p.hp + f.hpMax); log(`永久生命 +${f.hpMax}。`, 'heal'); }
     if (f.skillPts) { p.skillPts += f.skillPts; p.bonusSkill = (p.bonusSkill || 0) + f.skillPts; log(`獲得 ${f.skillPts} 點技能點。`, 'sys'); }
@@ -1754,6 +1761,8 @@
     if (f.pay) { const n = payCores(f.pay); log(`你交出了 ${n} 顆核心。`, 'sys'); }
     if (ev.id === 'qs_core') S.flags.qs_done = true;
     if (ev.id === 'wh_hurt') { S.flags.wh_done = true; S.flags.wh_pending = false; }
+    if (ev.id === 'qs_letter') S.flags.qs_pending = false;
+    if (ev.id === 'qs_letter' && S.flags.qs_stay) log('祁朔把推薦信揉成一團：「……這次算我欠你。」', 'sys');
     if (f.carry) S.flags.c1_due = S.turn + f.carry;
     if (f.corr) E.addCorruption(f.corr);
     if (f.bounty) E.addBounty(f.bounty, def.title.replace(/^抉擇.　/, ''));
@@ -3224,17 +3233,21 @@
     // 祁朔：第一學年第 5～7 月，第一次進系世界的入口那一層；放在離入口大約四成遠的地上
     if (C.y === 1 && C.m >= 5 && C.m <= 7 && T0 && !T0.trial && !S.flags.qs_done && !lv.event) {
       const W = D.WORLDS[T0.w];
-      if (W && W.kind === 'branch' && lv.id === W.entry && lv.dist) {
-        let mx = 0; for (let i = 0; i < lv.w * lv.h; i++) if (lv.map[i] === T.FLOOR && lv.dist[i] > mx && lv.dist[i] < 1e6) mx = lv.dist[i];
-        const want = Math.max(6, Math.round(mx * 0.4)); let bi = -1, bd = 1e9;
-        for (let i = 0; i < lv.w * lv.h; i++) {
-          if (lv.map[i] !== T.FLOOR || !(lv.dist[i] < 1e6)) continue;
-          const x = i % lv.w, y = (i / lv.w) | 0; if (monAt(lv, x, y)) continue;
-          const d = Math.abs(lv.dist[i] - want); if (d < bd) { bd = d; bi = i; }
-        }
-        if (bi >= 0) lv.event = { id: 'qs_core', x: bi % lv.w, y: (bi / lv.w) | 0, used: false, br: W.br };
-      }
+      if (W && W.kind === 'branch' && lv.id === W.entry && lv.dist) { const at = farFloor(lv); if (at) lv.event = { id: 'qs_core', x: at[0], y: at[1], used: false, br: W.br }; }
     }
+    // 第二學年：秦嶼的契約符（第 5～7 月，系世界第 2 層入口那一層）
+    if (C.y === 2 && C.m >= 5 && C.m <= 7 && T0 && !T0.trial && !S.flags.qy_charm_done && !lv.event) {
+      const W = D.WORLDS[T0.w], ent = W && W.layers && T0.layer ? W.layers[T0.layer] : W && W.entry;
+      if (W && W.kind === 'branch' && lv.id === ent && lv.dist) { const at = farFloor(lv); if (at) lv.event = { id: 'qy_charm', x: at[0], y: at[1], used: false }; }
+    }
+    const here = (cid, id, x, y, on) => {   // 學院裡的事件點：on 成立就放，不成立就收
+      if (lv.campId !== cid) return;
+      if (on) { if (!lv.event || lv.event.id !== id) { const at = floorNear(lv, x, y); if (at) lv.event = { id, x: at[0], y: at[1], used: false }; } }
+      else if (lv.event && lv.event.id === id) lv.event = null;
+    };
+    here('ac_gate', 'ly_goods', 7, 7, C.y === 2 && C.m === 3 && !S.flags.ly_goods_done);
+    here('academy', 'qs_letter', 9, 7, !!(S.flags.qs_pending && !S.flags.qs_letter_done));
+    here('ac_lib', 'br_ledger', 7, 6, C.y === 2 && (C.m === 10 || C.m === 11) && !S.flags.br_ledger_done);
     // 小雪：第 8 月試煉結束後，在中庭等主角（結束這個月之前一定要處理）
     if (lv.campId === 'academy') {
       if (S.flags.wh_pending && !S.flags.wh_done) { if (!lv.event || lv.event.id !== 'wh_hurt' || lv.event.used) lv.event = { id: 'wh_hurt', x: 5, y: 7, used: false }; }
@@ -3242,6 +3255,26 @@
     }
   }
   E._arkEvents = () => arkEvents(S.lv);
+  // 離入口大約四成遠的地板（不站在怪物上）
+  function farFloor(lv) {
+    let mx = 0; for (let i = 0; i < lv.w * lv.h; i++) if (lv.map[i] === T.FLOOR && lv.dist[i] > mx && lv.dist[i] < 1e6) mx = lv.dist[i];
+    const want = Math.max(6, Math.round(mx * 0.4)); let bi = -1, bd = 1e9;
+    for (let i = 0; i < lv.w * lv.h; i++) {
+      if (lv.map[i] !== T.FLOOR || !(lv.dist[i] < 1e6)) continue;
+      const x = i % lv.w, y = (i / lv.w) | 0; if (monAt(lv, x, y)) continue;
+      const d = Math.abs(lv.dist[i] - want); if (d < bd) { bd = d; bi = i; }
+    }
+    return bi >= 0 ? [bi % lv.w, (bi / lv.w) | 0] : null;
+  }
+  // (x, y) 附近最近的空地板（不站在 NPC、門上）
+  function floorNear(lv, x, y) {
+    for (let r = 0; r < 6; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+      const X = x + dx, Y = y + dy;
+      if (inside(lv, X, Y) && lv.map[X + Y * lv.w] === T.FLOOR && passable(lv, X, Y) && !(lv.doors || []).some(d => d.x === X && d.y === Y)) return [X, Y];
+    }
+    return null;
+  }
   const coreTotal = () => S.p.bag.reduce((n, b) => n + (b.kind === 'mat' && /^core_/.test(b.id) ? b.n : 0), 0);
   function payCores(n) {   // 交出 n 顆核心：先給階數低、數量多的
     const list = S.p.bag.filter(b => b.kind === 'mat' && /^core_/.test(b.id)).sort((a, b) => (D.MATS[a.id].clv - D.MATS[b.id].clv) || (b.n - a.n));
@@ -3408,6 +3441,7 @@
     }
     if (T0.trial) trialScore(T0, failed);
     if (T0.trial && T0.m === 8 && S.cal && S.cal.y === 1 && !S.flags.wh_done) { S.flags.wh_pending = true; log('🐇 溫禾抱著小雪在中庭等你，牠傷得很重。', 'boss'); }
+    if (T0.trial && T0.m === 8 && S.cal && S.cal.y === 2 && !S.flags.qs_letter_done) { S.flags.qs_pending = true; log('🐅 祁朔在中庭揮著一封信，好像在等你。', 'boss'); }
   }
   function trialScore(T0, failed) {
     const sc = AC.score, A = S.arena;
@@ -3427,10 +3461,12 @@
         return { name: c.name, score: w * sc.arenaWin };
       });
     } else board = D.CLASSMATES.slice(0, AC.yearClass - 1).map(c => ({ name: c.name, score: Math.round(c.power * grow * (0.8 + R()() * 0.4)) }));
+    if (S.flags.qs_gone) board = board.filter(x => x.name !== '祁朔');   // 祁朔提前畢業了
     board.push({ name: S.p.pname || '你', me: true, score: s });
     board.sort((a, b) => (b.score - a.score) || ((b.me ? 1 : 0) - (a.me ? 1 : 0)));
     const rank = board.findIndex(x => x.me) + 1;
     S.cal.ranks.push({ term: t + 1, w: T0.w, score: s, rank, of: board.length, top: board.slice(0, 10) });
+    if (S.cal.y >= 2 && rank <= 3) { S.flags.gazeN = (S.flags.gazeN || 0) + 1; if (S.flags.gazeN >= 2) S.flags.gaze = true; }   // 矚目：第二學年起排進前三
     log(`📋 試煉成績：${s} 分，全年級第 ${rank} 名（共 ${board.length} 人）。`, 'boss');
     beat({ k: 'trial', world: D.WORLDS[T0.w].name, score: s, rank, of: board.length, boss: T0.boss, failed: !!failed });
   }
@@ -3459,6 +3495,7 @@
     if (!C || !E.inCamp()) return false;
     if (C.yearEnd) return false;
     if (S.flags.wh_pending && !S.flags.wh_done) { log('🐇 溫禾還抱著小雪在中庭等你。先去見她（踩上 🐇）。', 'warn'); return false; }
+    if (S.flags.qs_pending && !S.flags.qs_letter_done) { log('🐅 祁朔還在中庭等你。先去見他（踩上 🐅）。', 'warn'); return false; }
     if (S.flags.wh_saved && !S.flags.wh_gift) { S.flags.wh_gift = true; S.p.bag.push(mat('charm1')); stackMats(); log('🐇 溫禾塞給你一張契約符・初：「謝謝你救了小雪。這是我第一次自己做的……做得有點歪。」', 'loot'); }
     if (!C.done) log('這個月沒有進世界就過去了。', 'warn');
     E.monthTick();
@@ -3466,6 +3503,7 @@
     if (C.m > AC.months) { yearEnd(); save(); return true; }
     genDoors();
     if (mInTerm(C.m) === 1) ration();
+    if (C.y === 2) y2Month(C.m);
     placeNpcs(S.lv); arkEvents(S.lv);
     log(`📅 ${E.cal().label}。${C.trial ? '這個月是試煉：' + D.WORLDS[C.trial].name + '。' : '探索之門開了 ' + C.doors.length + ' 道。'}`, 'sys');
     beat({ k: 'month', label: E.cal().label, trial: C.trial ? D.WORLDS[C.trial].name : '', doors: C.doors.map(w => D.WORLDS[w].name).join('、') });
@@ -3478,6 +3516,13 @@
     for (const t of Y.logs) log(t, 'boss');
     log(E.canNextYear() ? `今晚是第 ${C.y} 學年的最後一晚。準備好了，就到宿舍找梅姨「進入第 ${C.y + 1} 學年」。` : '下一學年會在之後的更新開放。你可以繼續在學院裡和你的獸相處。', 'sys');
     beat({ k: 'yearEnd', y: C.y });
+  }
+  // 第二學年的月初公告
+  function y2Month(m) {
+    if (m === 3) log('🦡 聽說校門外老鼬的店裡，多了一隻沒見過的獸。', 'sys');
+    if (m === 5 && !S.flags.qy_gone) { S.flags.qy_gone = true; log('📋 公告板：「三年級　秦嶼　已提前畢業。」——你沒聽說他要畢業。', 'boss'); beat({ k: 'notice', txt: '學院公告三年級排名第一的秦嶼「已提前畢業」，可是沒有人看到他離開，前一天他還在中庭教一年級挑門' }); }
+    if (m === 9 && S.flags.qs_gone) { log('📋 公告板：「二年級　祁朔　已提前畢業。」排行榜上，他的名字被劃掉了。', 'boss'); beat({ k: 'notice', txt: '公告板上二年級祁朔的名字被劃掉了，寫著「已提前畢業」；他的床鋪已經收乾淨' }); }
+    if (m === 10) log('📖 白若蘅託人傳話：這兩個月，晚上到圖書館一趟。', 'sys');
   }
   // 進入下一學年：月份歸 1、名次另存、開學前夜（第二學年：去碼頭接新生）
   E.canNextYear = () => !!(S.cal && S.cal.yearEnd && S.cal.y < (AC.maxYear || 1));
