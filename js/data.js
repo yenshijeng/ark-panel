@@ -968,7 +968,7 @@
     doorsFirstTerm: [1, 2, 3], doors: 3,
     trials: ['branch', 'branch', 'arena'],   // 第 4、8、12 月：系世界加強版、系世界加強版、鬥技場
     trialsByYear: { 2: ['branch', 'branch', 'ranch'] },    // 第二學年第 12 月：牧場外圍
-    maxYear: 1,                              // 目前開放到第幾學年（第二學年做完改 2）
+    maxYear: 2,                              // 目前開放到第幾學年（第三學年做完改 3）
     auxYearUp: 4,                            // 輔助世界（迷霧森林、古代遺跡、廢棄醫院）每高一個學年，怪物 +4 級
     oldXp: { mul: 0.5 },                     // 舊淺層（比這學年開到的層淺）：經驗只給一半
     soulLeft: 3,                             // 魂核：接下來 3 次進世界內帶回魂燈芯
@@ -1129,7 +1129,7 @@
       ]
     }
   };  // ark M7：私下相處（化形後的契約獸、可邀的 NPC）：寢室白天晚上都行，其他地方只在晚上
-  Object.assign(D.PRIVATE.who, { xiajin: 1, bairuoheng: 1, wenhe: 1, qishuo: 1, yanhui: 1, muxingli: 1 });
+  Object.assign(D.PRIVATE.who, { xiajin: 1, bairuoheng: 1, wenhe: 1, qishuo: 1, yanhui: 1, muxingli: 1, qinyu: 1, freshman: 1 });   // 第二學年：秦嶼、新生
   Object.assign(D.PRIVATE.places, {
     ac_dorm: [
       { id: 'myroom', name: '你的寢室', see: '宿舍小院裡主角自己的小屋，窄床、書桌和一扇關得上的門，窗外是老樹的影子' },
