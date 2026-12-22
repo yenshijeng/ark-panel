@@ -1766,6 +1766,9 @@
     if (ev.id === 'wh_hurt') { S.flags.wh_done = true; S.flags.wh_pending = false; }
     if (ev.id === 'qs_letter') S.flags.qs_pending = false;
     if (ev.id === 'xj_fox') S.flags.fox_seen = true;
+    if (ev.id === 'gb_beast' || ev.id === 'gb_turtle') { S.flags.gb_seen = true; S.flags.gb_beast_done = true; if (ev.id === 'gb_turtle') S.flags.gb_turtle = true; }
+    if (ev.id === 'ky_truth') S.flags.ky_truth = true;
+    if (ev.id === 'rec_letter') S.flags.rec_pending = false;
     if (ev.id === 'qs_letter' && S.flags.qs_stay) log('祁朔把推薦信揉成一團：「……這次算我欠你。」', 'sys');
     if (f.carry) S.flags.c1_due = S.turn + f.carry;
     if (f.corr) E.addCorruption(f.corr);
@@ -3245,6 +3248,11 @@
       const W = D.WORLDS[T0.w], ent = W && W.layers && T0.layer ? W.layers[T0.layer] : W && W.entry;
       if (W && W.kind === 'branch' && lv.id === ent && lv.dist) { const at = farFloor(lv); if (at) lv.event = { id: 'qy_charm', x: at[0], y: at[1], used: false }; }
     }
+    // 第三學年：被交付的獸（第 5 月起，第一次走到系世界第 3 層的野外；深海郵輪是秦嶼的海龜）
+    if (C.y === 3 && C.m >= 5 && T0 && !T0.trial && T0.layer === 3 && !S.flags.gb_beast_done && !lv.event) {
+      const W = D.WORLDS[T0.w];
+      if (W && W.layers && lv.id === W.layers[3] && lv.dist) { const at = farFloor(lv, 0.6); if (at) lv.event = { id: T0.w === 'sh' ? 'gb_turtle' : 'gb_beast', x: at[0], y: at[1], used: false }; }
+    }
     // 牧場外圍：最深處的圍欄裡是夏槿的白狐（離入口約七成遠）
     if (lv.id === 'ranch_t' && !S.flags.xj_fox_done && !lv.event && lv.dist) { const at = farFloor(lv, 0.7); if (at) lv.event = { id: 'xj_fox', x: at[0], y: at[1], used: false }; }
     const here = (cid, id, x, y, on) => {   // 學院裡的事件點：on 成立就放，不成立就收
@@ -3255,6 +3263,9 @@
     here('ac_gate', 'ly_goods', 7, 7, C.y === 2 && C.m === 3 && !S.flags.ly_goods_done);
     here('academy', 'qs_letter', 9, 7, !!(S.flags.qs_pending && !S.flags.qs_letter_done));
     here('ac_lib', 'br_ledger', 7, 6, C.y === 2 && (C.m === 10 || C.m === 11) && !S.flags.br_ledger_done);
+    here('ac_gate', 'ly_boat', 7, 7, C.y === 3 && (C.m === 2 || C.m === 3) && !S.flags.ly_boat_done);
+    here('ac_dorm', 'rec_letter', 6, 6, !!(S.flags.rec_pending && !S.flags.rec_letter_done));
+    here('ac_class', 'ky_truth', 7, 5, C.y === 3 && (C.m === 9 || C.m === 10) && !S.flags.ky_truth_done);
     // 小雪：第 8 月試煉結束後，在中庭等主角（結束這個月之前一定要處理）
     if (lv.campId === 'academy') {
       if (S.flags.wh_pending && !S.flags.wh_done) { if (!lv.event || lv.event.id !== 'wh_hurt' || lv.event.used) lv.event = { id: 'wh_hurt', x: 5, y: 7, used: false }; }
@@ -3453,6 +3464,11 @@
       log('🦊 回程經過最深處的圍欄時，裡面有一隻白狐站了起來，對你叫了一聲。那是夏槿的狐狸。', 'boss');
       beat({ k: 'notice', txt: '主角在牧場外圍的回程，經過最深處的圍欄：裡面是夏槿的白狐，尾巴多了好幾條、脖子上掛著沒有字的牌子；牠認得主角，站起來叫了一聲。圍欄打不開' });
     }
+    if (T0.trial && T0.m === 4 && S.cal && S.cal.y === 3 && !S.flags.rec_letter_done && !S.flags.rec_other) {   // 第三學年第一學期末：提前畢業推薦
+      if (S.flags.gaze) { S.flags.rec_pending = true; log('✉️ 宿舍的門縫底下，塞進了一封蓋著院長章的信。', 'boss'); }
+      else { S.flags.rec_other = true; log('📋 公告板：學生會長穆星禮收到了「提前畢業推薦」。隔天，他照常站在公告板旁邊。', 'sys');
+        beat({ k: 'notice', txt: '學院把提前畢業推薦寄給了學生會長穆星禮；他拒絕了，隔天照常站在公告板旁邊，只對主角說了一句「我算過了」' }); }
+    }
     if (T0.trial && T0.m === 8 && S.cal && S.cal.y === 2 && !S.flags.qs_letter_done) { S.flags.qs_pending = true; log('🐅 祁朔在中庭揮著一封信，好像在等你。', 'boss'); }
   }
   function trialScore(T0, failed) {
@@ -3487,7 +3503,8 @@
   // 學期開始：照上一次試煉的排名發核心
   function ration() {
     const last = E.ranks()[E.ranks().length - 1]; if (!last) return;
-    const n = (AC.ration.find(r => last.rank <= r[0]) || [0, 1])[1];
+    let n = (AC.ration.find(r => last.rank <= r[0]) || [0, 1])[1];
+    if (S.flags.rec_refuse && S.cal.y === 3) n = Math.max(1, Math.floor(n / 2));   // 拒絕提前畢業：配給減半
     const tier = Math.min(D.CORE.lv.length, termOf(S.cal.m) + S.cal.y), got = {};
     const brs = E.beasts().map(u => u.main).filter(Boolean);
     for (let i = 0; i < n; i++) {
@@ -3508,6 +3525,7 @@
     if (C.yearEnd) return false;
     if (S.flags.wh_pending && !S.flags.wh_done) { log('🐇 溫禾還抱著小雪在中庭等你。先去見她（踩上 🐇）。', 'warn'); return false; }
     if (S.flags.qs_pending && !S.flags.qs_letter_done) { log('🐅 祁朔還在中庭等你。先去見他（踩上 🐅）。', 'warn'); return false; }
+    if (S.flags.rec_pending && !S.flags.rec_letter_done) { log('✉️ 推薦信還在宿舍等你回覆。先去處理（宿舍小院，踩上 ✉️）。', 'warn'); return false; }
     if (S.flags.wh_saved && !S.flags.wh_gift) { S.flags.wh_gift = true; S.p.bag.push(mat('charm1')); stackMats(); log('🐇 溫禾塞給你一張契約符・初：「謝謝你救了小雪。這是我第一次自己做的……做得有點歪。」', 'loot'); }
     if (!C.done) log('這個月沒有進世界就過去了。', 'warn');
     E.monthTick();
@@ -3539,6 +3557,9 @@
   }
   // 第三學年的月初公告（Y3-M4 補主線事件）
   function y3Month(m) {
+    if (m === 2) log('🦡 校門外的老鼬託人傳話：三年級的，有空來店裡一趟。', 'sys');
+    if (m === 5 && S.flags.rec_refuse) beat({ k: 'notice', txt: '拒絕提前畢業之後，學院裡多了幾隻方舟的機械牧犬「看守」，安靜地在中庭和宿舍外走動，頭總是轉向主角那一邊' });
+    if (m === 9) log('🐕 柯以南下課時叫住你：「這兩個月，找個晚上到教室來。」', 'sys');
   }
   // 進入下一學年：月份歸 1、名次另存、開學前夜（第二學年：去碼頭接新生）
   E.canNextYear = () => !!(S.cal && S.cal.yearEnd && S.cal.y < (AC.maxYear || 1));

@@ -183,6 +183,7 @@
       const b = document.createElement('button'); b.className = 'ev-opt' + (o.need ? ' dark' : '');
       b.innerHTML = `<b>${esc(o.t)}</b>` + (o.d ? `<small>${esc(o.d)}</small>` : '');
       b.onclick = () => {
+        { const o0 = def.opts[i]; if (o0 && o0.confirm && !confirm(o0.confirm)) return; }
         $('eventModal').classList.add('hidden'); E.chooseEvent(i); render();
         // 抉擇（含章末）直接交給 AI 演出
         if (FP.Bridge.on && def.choice) { openStory(); FP.Bridge.send({}); renderStory(); }
