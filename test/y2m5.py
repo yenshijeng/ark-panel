@@ -31,7 +31,7 @@ with sync_playwright() as p:
     r = ev("""(()=>{const E=FP.E,S=E.state();E.goScene('camp');E.enterDoor('ranch');const lv=S.lv,b=lv.mons.find(m=>m.boss),e=lv.event;
       const inBoss=lv.bossRoom&&e&&Math.abs(e.x-lv.bossRoom.cx)<=3&&Math.abs(e.y-lv.bossRoom.cy)<=3;
       return {id:lv.id,boss:b&&b.type,mlvl:lv.area.mlvl,ev:e&&e.id,inBoss:!!inBoss,trial:!!S.trip.trial}})()""")
-    check('推門進牧場外圍：看守在最深處、有白狐的事件點、不在首領房 ' + str(r), r == {'id': 'ranch_t', 'boss': 'warden', 'mlvl': 11, 'ev': 'xj_fox', 'inBoss': False, 'trial': True})
+    check('推門進牧場外圍：看守在最深處、有白狐的事件點、不在首領房 ' + str(r), r == {'id': 'ranch_t', 'boss': 'warden', 'mlvl': 10, 'ev': 'xj_fox', 'inBoss': False, 'trial': True})
     s = sent(ev)
     check('進場的劇情寫出方舟與圍欄', '方舟' in s and '圍欄' in s)
     r = ev("(()=>{const E=FP.E,S=E.state(),e=S.lv.event;S.p.x=e.x;S.p.y=e.y;return E.chooseEvent(1)})()")

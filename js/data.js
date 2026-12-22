@@ -91,12 +91,12 @@
              monsters: ['sweeper', 'sweeper', 'drone', 'signal', 'cubMc2'], up: 'camp', side: 'mc_d2', wp: true },
     mc_d2: { id: 'mc_d2', world: 'mc', layer: 2, name: '自動化城・中控大樓', type: 'dungeon', style: 'mine', w: 32, h: 24, mlvl: 10, dens: 2.0,
              see: '大樓裡每一面螢幕都在播同一段廣播：「市民請留在室內」', trialBoss: 'cityCore',
-             monsters: ['sweeper', 'drone', 'signal'], up: 'mc_f2' },
+             monsters: ['sweeper', 'sweeper', 'drone', 'signal'], up: 'mc_f2' },
     // ---- Y2-M5：第二學年末的試煉「牧場外圍」（學院後門外，方舟的船身上）----
-    ranch_t: { id: 'ranch_t', world: 'ranch', name: '牧場外圍（試煉）', type: 'dungeon', style: 'yard', w: 34, h: 26, mlvl: 11, dens: 1.6,
-               trial: true, up: 'camp', wp: true, elite: 0.25, boss: 'warden',
+    ranch_t: { id: 'ranch_t', world: 'ranch', name: '牧場外圍（試煉）', type: 'dungeon', style: 'yard', w: 34, h: 26, mlvl: 10, dens: 1.6,
+               trial: true, up: 'camp', wp: true, elite: 0.15, boss: 'warden',
                see: '學院的後門外不是霧海，是一片看不到盡頭的金屬甲板——整座學院蓋在一艘巨大的方舟上。船身外掛著一排又一排的圍欄，裡面關著成熟的化形獸，毛色乾淨、被餵得很好，安靜得不像活的；有人叫牠們的名字，牠們只是慢慢轉過頭',
-               monsters: ['herdDrone', 'herdDrone', 'feeder', 'penDog'] },
+               monsters: ['herdDrone', 'herdDrone', 'penDog', 'penDog', 'feeder'] },
     arena: { id: 'arena', world: 'arena', name: '鬥技場', type: 'field', style: 'ruin', w: 22, h: 16, mlvl: 1, noCore: true, arena: true, safe: 0, gen: { wall: 0.12 },
              see: '圓形的石砌場地，看台上坐滿了同年級的學生，學生會的人站在場邊記分',
              monsters: [], up: 'camp', wp: true }
@@ -107,8 +107,9 @@
     const a = D.AREAS[id];
     if (!a.trialBoss) continue;
     const tid = id.replace(/_d(\d?)$/, '_t$1');
-    D.AREAS[tid] = Object.assign({}, a, { id: tid, name: a.name + '（試煉）', mlvl: a.mlvl + D.TRIAL.mlvlUp,
-      boss: a.trialBoss, trial: true, up: 'camp', wp: true, elite: 0.25 });
+    const deep = !!a.layer;   // 第二學年的試煉（第 2 層）：只 +1 級、精英 15%（Y2 實測：+2 級、25% 精英幾乎每次全倒）
+    D.AREAS[tid] = Object.assign({}, a, { id: tid, name: a.name + '（試煉）', mlvl: a.mlvl + D.TRIAL.mlvlUp - (deep ? 1 : 0),
+      boss: a.trialBoss, trial: true, up: 'camp', wp: true, elite: deep ? 0.15 : 0.25 });
   }
   // 世界（M4 開門、圖鑑用）
   D.WORLDS = {
@@ -210,7 +211,7 @@
     raptorLead: { name: '迅掠龍群首', ch: '🦖', hp: [13, 17], dmg: [3, 5], xp: 14, fast: true, leap: { range: 3, every: 5, mult: 1.2 }, core: 'dragon' },
     cubDn2:     { name: '熔紋犬幼體', ch: '🐕', hp: [12, 15], dmg: [1, 3], xp: 11, wild: 'dog', born: 'dragon', bname: '熔紋犬' },
     volcTyrant: { name: '火山暴君', ch: '🌋', hp: [130, 140], dmg: [6, 9], xp: 210, boss: true, core: 'dragon', innate: ['fireEnch'],
-                  leap: { range: 3, every: 4, mult: 1.3 }, roarEvery: 7,
+                  leap: { range: 3, every: 5, mult: 1.3 }, roarEvery: 8,
                   deathLog: ['火山暴君倒進岩漿河裡，整座谷地安靜了一瞬，才又開始冒煙。'] },
     // 深海郵輪・淹水的客艙
     jellyCrew: { name: '水母乘務員', ch: '🪼', hp: [12, 16], dmg: [2, 3], xp: 13, slow: true, chill: true, poison: true, core: 'water' },
@@ -920,7 +921,7 @@
         ai: '主角勸祁朔別去。祁朔想起去年那兩顆核心，冷笑一聲「你憑什麼管我」，隔天一早就提著行李走了',
         aiIf: { flag: 'qs_grab', else: '主角勸祁朔別去。祁朔本來不屑，但想起這一年主角沒佔過他便宜，猶豫了很久，最後把信塞回抽屜' },
         log: '你開口勸他。祁朔看著你，表情一點一點變了。' },
-      { t: '告訴他你知道的事', d: '秦嶼、夏槿、老鼬的籠子……全部說出來。', fx: { flag: 'qs_stay' }, ai: '主角把知道的事都告訴祁朔：失蹤的學長姊、門後的契約符、老鼬的籠子。祁朔聽完臉色發白，把推薦信撕了',
+      { t: '告訴他你知道的事', d: '失蹤的學長姊、提前畢業的公告……把你看到的都說出來。', fx: { flag: 'qs_stay' }, ai: '主角把自己知道、懷疑的事都告訴祁朔：一個個「已提前畢業」卻沒人看到離開的學長姊，還有主角自己在學院裡看到的不對勁。祁朔聽完臉色發白，把推薦信撕了',
         log: '你把知道的事一件一件說出來。祁朔聽到一半，手上的信開始發抖。' },
       { t: '不管', d: '那是他自己的事。', fx: { flag: 'qs_gone' }, ai: '主角沒有多說什麼。隔天一早，祁朔提著行李、帶著他的虎烈離開了，之後再也沒有回來',
         log: '你只點了點頭。隔天一早，祁朔的床鋪空了。' }
@@ -928,7 +929,7 @@
   D.EVENTS.br_ledger = { title: '白若蘅的名冊', icon: '📖', lb: '白若蘅', choice: true,
     text: '深夜的圖書館只開了一盞燈。白若蘅把畢業名冊攤在桌上，翻到最後一頁。\n「已交付」那一欄，去年畢業的每個名字旁邊，都蓋著同一個章。她的指尖停在「夏槿」上。\n「我只說一次。」她沒有看你，「你想問什麼？」',
     opts: [
-      { t: '夏槿去了哪裡？', d: '', fx: { flag: 'br_ledger' }, ai: '主角問夏槿去了哪裡。白若蘅說「交付」的不是人，是獸；人去了哪裡，她也不知道——她只知道自己明年也要在這一欄蓋章',
+      { t: '夏槿去了哪裡？', d: '', fx: { flag: 'br_ledger' }, ai: '主角問夏槿去了哪裡。白若蘅說「交付」的不是人，是獸；人去了哪裡，她也不知道——她只知道今年的畢業典禮之後，這一欄就輪到她自己這一屆',
         log: '「交付的是獸。」白若蘅闔上名冊，「人去了哪裡……我也不知道。」' },
       { t: '妳為什麼告訴我？', d: '', fx: { flag: 'br_ledger' }, ai: '主角問白若蘅為什麼告訴自己。她說因為主角的獸長得太快了，她不想明年在這一欄看到主角的名字',
         log: '「因為你的獸長得太快了。」她把燈調暗，「我不想明年在這裡看到你的名字。」' },
