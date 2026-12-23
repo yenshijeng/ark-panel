@@ -1363,7 +1363,7 @@
     } else if (townTab === 'door') {
       const c = E.cal();
       h('🚪 探索之門　' + c.label);
-      if (c.yearEnd) box.insertAdjacentHTML('beforeend', `<p class="hint">第 ${c.y} 學年結束了。${E.canNextYear() ? '到宿舍找梅姨「進入第 ' + (c.y + 1) + ' 學年」。' : '下一學年的門會在之後的更新開放。'}</p>`);
+      if (c.yearEnd) box.insertAdjacentHTML('beforeend', `<p class="hint">${E.ending() ? '你已經畢業了。' : E.gradOpen() ? '明天就是畢業典禮。到宿舍找梅姨。' : '第 ' + c.y + ' 學年結束了。' + (E.canNextYear() ? '到宿舍找梅姨「進入第 ' + (c.y + 1) + ' 學年」。' : '下一學年的門會在之後的更新開放。')}</p>`);
       else if (c.done) box.insertAdjacentHTML('beforeend', '<p class="hint">這個月已經進過世界了。到宿舍找梅姨「結束這個月」。</p>');
       else for (const d of c.doors) {
         const W = D.WORLDS[d.id], sub = d.trial ? (d.id === 'arena' ? '試煉：鬥技場三連戰（顏茴→穆星禮→祁朔）' : '試煉：全年級同時進場，最深處有首領。倒下的獸可能會死') :
@@ -1398,10 +1398,28 @@
           u.rage && u.rage.v > 0 ? btn('安撫', () => E.soothe(u.uid), 'ghost') : null));
       }
       box.appendChild(row('<div class="iname normal">🐾 契約獸面板</div><div class="isub">餵核心、進化、契約符</div>', btn('打開', () => { closeTown(); openBeast(); })));
+      if (E.gradOpen()) {
+        const R = D.ENDING;
+        box.insertAdjacentHTML('beforeend', '<p class="hint">🎓 畢業典禮。輪到你上台的時候，你要怎麼做？選了就不能反悔；你的契約獸會各自決定要不要留在你身邊。</p>');
+        for (const k of ['handover', 'resist', 'escape'])
+          box.appendChild(row(`<div class="iname unique">${esc(R.routes[k])}</div><div class="isub">${esc(R.routeDesc[k])}</div>`,
+            btn(R.routes[k], () => { if (!confirm(`在畢業典禮上「${R.routes[k]}」？這是全作的結局，選了就不能反悔。`)) return; if (E.graduate(k)) { townTab = 'ending'; renderTown(); } })));
+      }
+      if (E.ending()) box.appendChild(row('<div class="iname unique">🎓 結局</div><div class="isub">看你和牠們各自的去處</div>', btn('打開', () => { townTab = 'ending'; renderTown(); })));
       if (c.yearEnd && E.canNextYear()) box.appendChild(row(`<div class="iname normal">🎓 進入第 ${c.y + 1} 學年</div><div class="isub">月份從 1 月開始；契約獸、核心、圖鑑都留著</div>`,
         btn('進入第 ' + (c.y + 1) + ' 學年', () => E.nextYear())));
       if (!c.yearEnd) box.appendChild(row(`<div class="iname normal">📅 結束這個月</div><div class="isub">${c.done ? '這個月的世界已經去過了' : '⚠ 這個月還沒進世界'}</div>`,
         btn('結束這個月', () => { if (c.done || confirm('這個月還沒進世界，確定要結束嗎？')) E.endMonth(); })));
+    } else if (townTab === 'ending') {
+      const En = E.ending(), R = D.ENDING;
+      if (!En) { townTab = 'dorm'; renderTown(); return; }
+      h(`🎓 ${En.early ? '提前畢業' : '畢業典禮'}　${R.routes[En.route]}`);
+      box.insertAdjacentHTML('beforeend', `<p class="hint">${esc(R.outcome[En.outcome])}${En.means && En.means.length && En.route === 'escape' ? '（' + esc(En.means.join('、')) + '）' : ''}</p>`);
+      for (const x of En.beasts) box.appendChild(row(`<div class="iname ${x.stays ? 'unique' : 'normal'}">${x.stays ? '💗' : '🍂'} ${esc(x.name)}　${esc(x.sp)}・${esc(x.stage)}</div><div class="isub">${x.stays ? '選擇了你' : '沒有選擇你'}：${esc(x.fate)}</div>`));
+      if (!En.early) box.appendChild(row(`<div class="iname normal">🦊 夏槿的白狐</div><div class="isub">${esc(R.fox[En.fox])}</div>`));
+      if (En.rank) box.insertAdjacentHTML('beforeend', `<p class="hint">最後一次試煉：全年級第 ${En.rank} 名。</p>`);
+      if (FP.Bridge.on) box.appendChild(row('<div class="iname normal">📖 交給 AI 演出結局</div><div class="isub">還沒送出的話，按這裡</div>', btn('送出', () => { closeTown(); openStory(); FP.Bridge.send({}); renderStory(); }, '', !E.beats().length)));
+      box.appendChild(row('<div class="iname normal">🌱 重新入學</div><div class="isub">開一局新的遊戲（這一局的存檔會被蓋掉）</div>', btn('重新入學', () => { if (confirm('重新入學會開新的一局，確定嗎？')) { closeTown(); openClassSelect(); } }, 'ghost')));
     } else if (townTab === 'hatch') {
       h('🥚 孵化廊');
       const L = E.souls();

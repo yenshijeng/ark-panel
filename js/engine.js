@@ -685,7 +685,7 @@
     gainXp(oldXp(m));
     for (const a of S.allies) mercGainXp(a, Math.round(m.xp * 0.7));
     dropLoot(m.x, m.y, m.mlvl, m.boss, m);
-    if (FP.CONFIG.game === 'ark') { if (S.trip) { S.trip.kills++; if (m.boss) S.trip.boss = true; } dexMark(m.type, 'k'); arkKill(m); dropCore(m); S.p.usedM = true; if (m.boss && S.p.kind === 'beast') addAff(S.p, D.AFF.boss); }
+    if (FP.CONFIG.game === 'ark') { if (S.trip) { S.trip.kills++; if (m.boss) S.trip.boss = true; } if (m.boss && S.lv.id === 'ark_t') arkAuth(m); dexMark(m.type, 'k'); arkKill(m); dropCore(m); S.p.usedM = true; if (m.boss && S.p.kind === 'beast') addAff(S.p, D.AFF.boss); }
     if (m.elite) dropLoot(m.x, m.y, m.mlvl, false, m, 3);
     const md = D.MONSTERS[m.type];
     if (md.deathLog) md.deathLog.forEach(t => log(t, 'boss'));
@@ -1592,7 +1592,7 @@
       lvls[id] = { seen: Array.from(lv.seen).join(''), mons: lv.mons, items: lv.items, ground: lv.ground, pend: lv.pend, shrine: lv.shrine || null, event: lv.event || null, mpend: lv.mpend || [], hazard: lv.hazard || [], corpses: lv.corpses || [], traps: lv.traps || [], rain: lv.rain || [], dq: lv.dq || [] };
     }
     // ns：遊戲代號；ext：分支版本自己的欄位放這裡，不影響主線讀檔
-    return JSON.stringify({ v: FP.CONFIG.saveVersion, ns: FP.CONFIG.game, ext: S.ext || {}, ark: { cal: S.cal || null, trip: S.trip || null, dex: S.dex || {}, arena: S.arena || null }, roster: S.roster, allyIds: S.allies.map(a => a.uid), seed: S.seed, turn: S.turn, gold: S.gold, uid, p: S.p, cur: S.lv.id, levels: lvls, flags: S.flags, wps: S.wps, portal: S.portal, vassals: S.vassals || [], beats: S.beats || [], bounty: S.bounty || 0, hunt: { left: S.huntLeft || [], dead: S.huntDead || [], seen: S.huntSeen || [], cd: S.hunterCd || 0 }, log: S.log.slice(-12), dead: S.dead, at: S.savedAt || 0 });
+    return JSON.stringify({ v: FP.CONFIG.saveVersion, ns: FP.CONFIG.game, ext: S.ext || {}, ark: { cal: S.cal || null, trip: S.trip || null, dex: S.dex || {}, arena: S.arena || null, ending: S.ending || null }, roster: S.roster, allyIds: S.allies.map(a => a.uid), seed: S.seed, turn: S.turn, gold: S.gold, uid, p: S.p, cur: S.lv.id, levels: lvls, flags: S.flags, wps: S.wps, portal: S.portal, vassals: S.vassals || [], beats: S.beats || [], bounty: S.bounty || 0, hunt: { left: S.huntLeft || [], dead: S.huntDead || [], seen: S.huntSeen || [], cd: S.hunterCd || 0 }, log: S.log.slice(-12), dead: S.dead, at: S.savedAt || 0 });
   };
   // v1／v2 存檔的怪物：狀態欄位搬進 status
   function migrateMon(m) {
@@ -1639,7 +1639,7 @@
     S.lv = S.levels[d.cur] || getLevel('camp');
     if (FP.CONFIG.game === 'ark') {
       const A = d.ark || {};
-      S.cal = A.cal || null; S.trip = A.trip || null; S.dex = A.dex || {}; S.arena = A.arena || null;
+      S.cal = A.cal || null; S.trip = A.trip || null; S.dex = A.dex || {}; S.arena = A.arena || null; S.ending = A.ending || null;
       if (S.arena && S.arena.team) S.arena.team = S.arena.team.map(t => S.lv.mons.find(m => m.uid === t.uid) || t);   // 鬥技場：讓名單和地圖上的是同一隻
       S.ext.souls = S.ext.souls || [];
       S.wps = S.wps.filter(id => D.AREAS[id]); if (!S.cal) calInit();
@@ -1768,7 +1768,7 @@
     if (ev.id === 'xj_fox') S.flags.fox_seen = true;
     if (ev.id === 'gb_beast' || ev.id === 'gb_turtle') { S.flags.gb_seen = true; S.flags.gb_beast_done = true; if (ev.id === 'gb_turtle') S.flags.gb_turtle = true; }
     if (ev.id === 'ky_truth') S.flags.ky_truth = true;
-    if (ev.id === 'rec_letter') S.flags.rec_pending = false;
+    if (ev.id === 'rec_letter') { S.flags.rec_pending = false; if (S.flags.rec_accept) E.graduate('handover', true); }
     if (ev.id === 'qs_letter' && S.flags.qs_stay) log('祁朔把推薦信揉成一團：「……這次算我欠你。」', 'sys');
     if (f.carry) S.flags.c1_due = S.turn + f.carry;
     if (f.corr) E.addCorruption(f.corr);
@@ -2786,6 +2786,7 @@
   };
   // 在場的獸倒下：還有能上場的就換上，全部倒下才是真的倒下
   function beastFallen() {
+    if (S.p && S.p.kind === 'beast') S.p.downs = (S.p.downs || 0) + 1;   // 結局用：這隻倒下過幾次
     const next = bench().find(u => !u.down && u.hp > 0);
     if (S.trip) S.trip.faints++;
     if (!next) return;
@@ -3213,7 +3214,7 @@
     }
     return false;
   }
-  E._arkAct = arkAct; E._attackMon = attackMon; E._getLevel = getLevel;
+  E._arkAct = arkAct; E._attackMon = attackMon; E._getLevel = getLevel; E._killMon = killMon;
   // 被殺：孵化、輔助素材、鬥技場
   function arkKill(m) {
     const md = MD(m), lv = S.lv, a = lv.area;
@@ -3265,7 +3266,7 @@
     here('ac_lib', 'br_ledger', 7, 6, C.y === 2 && (C.m === 10 || C.m === 11) && !S.flags.br_ledger_done);
     here('ac_gate', 'ly_boat', 7, 7, C.y === 3 && (C.m === 2 || C.m === 3) && !S.flags.ly_boat_done);
     here('ac_dorm', 'rec_letter', 6, 6, !!(S.flags.rec_pending && !S.flags.rec_letter_done));
-    here('ac_class', 'ky_truth', 7, 5, C.y === 3 && (C.m === 9 || C.m === 10) && !S.flags.ky_truth_done);
+    here('ac_class', 'ky_truth', 7, 5, C.y === 3 && (C.m === 9 || C.m === 10) && !!C.done && !S.flags.ky_truth_done);   // 夜裡的教室：這個月進過門、回到學院之後
     // 小雪：第 8 月試煉結束後，在中庭等主角（結束這個月之前一定要處理）
     if (lv.campId === 'academy') {
       if (S.flags.wh_pending && !S.flags.wh_done) { if (!lv.event || lv.event.id !== 'wh_hurt' || lv.event.used) lv.event = { id: 'wh_hurt', x: 5, y: 7, used: false }; }
@@ -3402,7 +3403,7 @@
     if (mInTerm(m) === 1) C.need = shuffle(BRANCH_W());
     if (isTrialM(m)) {
       const kind = ((AC.trialsByYear || {})[C.y] || AC.trials)[termOf(m)];
-      C.trial = kind === 'arena' || kind === 'ranch' ? kind : shuffle(BRANCH_W())[0];
+      C.trial = kind === 'arena' || kind === 'ranch' || kind === 'ark' ? kind : shuffle(BRANCH_W())[0];
       C.doors = [C.trial];
       return;
     }
@@ -3463,6 +3464,10 @@
       S.flags.xj_fox_done = true; S.flags.fox_seen = true;
       log('🦊 回程經過最深處的圍欄時，裡面有一隻白狐站了起來，對你叫了一聲。那是夏槿的狐狸。', 'boss');
       beat({ k: 'notice', txt: '主角在牧場外圍的回程，經過最深處的圍欄：裡面是夏槿的白狐，尾巴多了好幾條、脖子上掛著沒有字的牌子；牠認得主角，站起來叫了一聲。圍欄打不開' });
+    }
+    if (T0.w === 'ark' && !S.flags.ark_fox_done) {   // 打倒方舟之心卻沒去開圍欄，或沒打倒：白狐留在投放口前
+      S.flags.ark_fox_done = true; S.flags.fox_left = true;
+      log(S.flags.ark_auth ? '🦊 你離開的時候，投放口前那一格圍欄的綠燈還亮著。白狐趴在裡面，看著你走遠。' : '🦊 方舟之心還在跳。投放口前那一格圍欄的鎖是紅的，你打不開；白狐趴在裡面，看著你走遠。', 'boss');
     }
     if (T0.trial && T0.m === 4 && S.cal && S.cal.y === 3 && !S.flags.rec_letter_done && !S.flags.rec_other) {   // 第三學年第一學期末：提前畢業推薦
       if (S.flags.gaze) { S.flags.rec_pending = true; log('✉️ 宿舍的門縫底下，塞進了一封蓋著院長章的信。', 'boss'); }
@@ -3545,7 +3550,7 @@
     C.m = AC.months; C.yearEnd = true; C.doors = []; S.flags['y' + C.y + '_end'] = true;
     const Y = (D.YEAR_END || {})[C.y] || { logs: [] };
     for (const t of Y.logs) log(t, 'boss');
-    log(E.canNextYear() ? `今晚是第 ${C.y} 學年的最後一晚。準備好了，就到宿舍找梅姨「進入第 ${C.y + 1} 學年」。` : '下一學年會在之後的更新開放。你可以繼續在學院裡和你的獸相處。', 'sys');
+    log(E.canNextYear() ? `今晚是第 ${C.y} 學年的最後一晚。準備好了，就到宿舍找梅姨「進入第 ${C.y + 1} 學年」。` : E.gradOpen() ? '準備好了，就到宿舍找梅姨，走向畢業典禮。' : '下一學年會在之後的更新開放。你可以繼續在學院裡和你的獸相處。', 'sys');
     beat({ k: 'yearEnd', y: C.y });
   }
   // 第二學年的月初公告
@@ -3561,6 +3566,60 @@
     if (m === 5 && S.flags.rec_refuse) beat({ k: 'notice', txt: '拒絕提前畢業之後，學院裡多了幾隻方舟的機械牧犬「看守」，安靜地在中庭和宿舍外走動，頭總是轉向主角那一邊' });
     if (m === 9) log('🐕 柯以南下課時叫住你：「這兩個月，找個晚上到教室來。」', 'sys');
   }
+  // 方舟深處：打倒方舟之心 → 拿到權限，投放口前的圍欄（白狐）出現在牠倒下的地方旁邊
+  function arkAuth(m) {
+    S.flags.ark_auth = true;
+    log('🫀 方舟之心停了一拍，又重新跳了起來。所有的投放口亮起綠燈——方舟在等你下指令。', 'boss');
+    const lv = S.lv;
+    if (!S.flags.ark_fox_done && lv.dist) { const at = floorNear(lv, m.x, m.y); if (at) lv.event = { id: 'ark_fox', x: at[0], y: at[1], used: false }; log('🦊 最大的那一扇投放口前，有一格圍欄的鎖也亮了。', 'sys'); }
+  }
+  // ---- 畢業典禮與結局（Y3-M5）----
+  E.gradOpen = () => !!(S.cal && S.cal.yearEnd && S.cal.y >= 3 && S.cal.y >= (AC.maxYear || 1) && !S.ending);
+  E.ending = () => S.ending || null;
+  // 每隻獸選不選主角（分數在 D.ENDING）
+  function beastVerdicts() {
+    const R = D.ENDING, bs = E.beasts().filter(u => u && u.kind === 'beast');
+    const avg = bs.reduce((a, u) => a + (u.cores || 0), 0) / (bs.length || 1);
+    return bs.map(u => {
+      let sc = u.aff || 0;
+      if (avg > 0) sc += Math.max(-R.feed, Math.min(R.feed, Math.round(((u.cores || 0) / avg - 1) * R.feed)));
+      sc -= RG.stage(u.rage) * R.rage;
+      sc -= Math.min(R.downs.max, Math.max(0, (u.downs || 0) - R.downs.free) * R.downs.per);
+      if (u.honmei) sc += R.honmei;
+      return { uid: u.uid, name: u.name, sp: D.CLASSES[u.cls].name, stage: D.EVO.stages[u.evo || 0], ult: (u.evo || 0) >= 4, aff: u.aff || 0, honmei: !!u.honmei, score: sc, stays: sc >= R.stay };
+    });
+  }
+  E._verdicts = beastVerdicts;   // 測試用
+  E.graduate = function (route, early) {
+    const R = D.ENDING;
+    if (S.ending || !R.routes[route]) return false;
+    if (!early && (!E.gradOpen() || !E.inCamp())) return false;
+    const bs = beastVerdicts(), ch = bs.filter(x => x.stays);
+    let outcome = route, power = 0;
+    if (early) outcome = 'handover_early';
+    else if (route === 'resist') {
+      power = ch.reduce((a, x) => a + (x.ult ? 2 : 1), 0) + (S.flags.qs_stay ? 1 : 0) + (S.flags.wh_saved ? 1 : 0);
+      outcome = power >= R.resist.win ? 'resist_win' : power >= R.resist.esc ? 'resist_escape' : 'resist_fail';
+    } else if (route === 'escape') {
+      outcome = (S.flags.ly_boat || S.flags.ark_auth) ? 'escape_clean' : 'escape_cost';
+      if (outcome === 'escape_cost' && ch.length) ch.slice().sort((a, b) => b.aff - a.aff)[0].rear = true;
+    }
+    const key = outcome === 'resist_fail' ? 'resist_fail' : route;
+    bs.forEach(x => { x.fate = x.rear ? R.beast.rearguard : R.beast[key][x.stays ? 0 : 1]; });
+    const fox = S.flags.fox_free ? 'free' : S.flags.fox_follow ? (outcome.startsWith('escape') || outcome === 'resist_escape' || outcome === 'resist_win' ? 'follow' : 'follow_left') : (S.flags.fox_left ? 'left' : 'none');
+    const last = E.ranks()[E.ranks().length - 1];
+    S.ending = { route, outcome, early: !!early, power, beasts: bs, fox, y: S.cal.y, m: S.cal.m, rank: last ? last.rank : 0,
+      means: [S.flags.ly_boat ? '老鼬的船' : '', S.flags.ark_auth ? '方舟的權限' : ''].filter(Boolean) };
+    S.flags.ending = true; S.flags['end_' + outcome] = true;
+    S.cal.yearEnd = true; S.cal.doors = [];
+    log(`🎓 ${early ? '提前畢業' : '畢業典禮'}：你選擇了「${R.routes[route]}」。`, 'boss');
+    log(R.outcome[outcome], 'boss');
+    for (const x of bs) log(`${x.stays ? '💗' : '🍂'} ${x.name}（${x.sp}・${x.stage}）${x.fate}。`, x.stays ? 'lvl' : 'sys');
+    if (!early) log(`🦊 夏槿的白狐${R.fox[fox]}。`, 'sys');
+    beat({ k: 'ending', route, outcome, early: !!early, power, fox, means: S.ending.means.join('、'),
+      beasts: bs.map(x => ({ name: x.name, sp: x.sp, stage: x.stage, stays: x.stays, fate: x.fate, rear: !!x.rear })) });
+    save(); return S.ending;
+  };
   // 進入下一學年：月份歸 1、名次另存、開學前夜（第二學年：去碼頭接新生）
   E.canNextYear = () => !!(S.cal && S.cal.yearEnd && S.cal.y < (AC.maxYear || 1));
   E.nextYear = function () {

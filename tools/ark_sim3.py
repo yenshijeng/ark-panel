@@ -81,7 +81,9 @@ const out=[]; for(let i=0;i<12;i++) out.push(runMonth());
 S=E.state(); if(!E.inCamp()) E.useWaypoint('camp'); E.goScene('ac_dorm'); const ny=E.nextYear(); out.push({id:'── 進入第二學年 '+ny,deaths:0,turns:0,arena:'',lvl:'',clv:'',carried:'',fed:'',cores:'',main:'',mainN:'',aff:'',rage:'',stage:'',evo:'',miss:'',rank:''});
 for(let i=0;i<12;i++) out.push(runMonth());
 S=E.state(); if(!E.inCamp()) E.useWaypoint('camp'); E.goScene('ac_dorm'); const ny3=E.nextYear(); out.push({id:'── 進入第三學年 '+ny3,deaths:0,turns:0,arena:'',lvl:'',clv:'',carried:'',fed:'',cores:'',main:'',mainN:'',aff:'',rage:'',stage:'',evo:'',miss:'',rank:''});
-for(let i=0;i<12;i++) out.push(runMonth()); return out;
+for(let i=0;i<12;i++) out.push(runMonth());
+S=E.state(); if(!E.inCamp()) E.useWaypoint('camp'); E.goScene('ac_dorm'); const en=E.graduate('escape'); out.push({id:'── 畢業典禮（帶著逃）：'+(en?en.outcome+' '+en.beasts.map(x=>x.name+x.score+(x.stays?'留':'走')).join(' '):'無法畢業'),deaths:0,turns:0,arena:'',lvl:'',clv:'',carried:'',fed:'',cores:'',main:'',mainN:'',aff:'',rage:'',stage:'',evo:'',miss:'',rank:''});
+return out;
 }
 """
 # 第一學年：每月一趟（系世界＝野外＋地城），第 4、8 月試煉加強版，第 12 月鬥技場
