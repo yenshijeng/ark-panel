@@ -664,7 +664,7 @@
   function killMon(m, delay) {
     const lv = S.lv;
     lv.mons = lv.mons.filter(x => x !== m);
-    fx({ k: 'die', uid: m.uid, delay: delay || 0 });
+    fx({ k: 'die', uid: m.uid, delay: delay || 0, br: FP.CONFIG.game === 'ark' && !m.summoned ? coreBranch(m) : '' });
     if (S.target === m) S.target = null;
     log(`${m.name} 倒下了。`, m.boss ? 'boss' : m.elite ? 'rare' : 'kill');
     if (m.boss) { S.flags['dead_' + m.type] = true; const md = D.MONSTERS[m.type], rv = md && md.reveal && (md.reveal[S.p.cls] || md.reveal.all);
@@ -2791,6 +2791,8 @@
     if (S.trip) S.trip.faints++;
     if (!next) return;
     const fell = S.p;
+    fx({ k: 'recall', x: fell.x, y: fell.y, cls: fell.cls, evo: fell.evo || 0, bsex: fell.bsex, soul: shouldDie(fell) });   // 動作：倒下的化成光收回、下一隻從光圈登場
+    fx({ k: 'summon', delay: 450 });
     if (shouldDie(fell)) { swapIn(next); S.dead = false; soulify(fell); if (!next.hp) next.hp = 1; log(`${next.name}衝了上來！`, 'death'); return; }
     fell.down = true; fell.hp = 0; fell.status = {}; fell.buffs = {};
     swapIn(next);
@@ -2835,6 +2837,7 @@
     if (!m) { log('身邊沒有可以締約的幼體（要相鄰，生命在三成以下）。', 'warn'); return false; }
     if (R()() < E.captureChance(m)) {
       S.lv.mons = S.lv.mons.filter(x => x !== m);
+      fx({ k: 'capture', uid: m.uid });   // 動作：縮成光收進契約符
       const md = D.MONSTERS[m.type] || {};
       const u = makeBeast(m.wild, { born: md.born || null, name: md.bname || null });
       fx({ k: 'float', x: m.x, y: m.y, t: '締約！', c: 'heal' });
@@ -2844,7 +2847,8 @@
       if (S.trip) S.trip.caps++; dexMark(m.type, 'c');
     } else {
       fx({ k: 'float', x: m.x, y: m.y, t: '失敗', c: 'miss' });
-      if (R()() < D.CAPTURE.fleeOnFail) { S.lv.mons = S.lv.mons.filter(x => x !== m); log(`${m.name}掙脫了契約，逃進了霧裡。`, 'warn'); }
+      fx({ k: 'capfail', uid: m.uid });   // 動作：掙脫彈開
+      if (R()() < D.CAPTURE.fleeOnFail) { S.lv.mons = S.lv.mons.filter(x => x !== m); fx({ k: 'flee', uid: m.uid, delay: 380 }); log(`${m.name}掙脫了契約，逃進了霧裡。`, 'warn'); }
       else log(`締約失敗，${m.name}還在掙扎。`, 'warn');
     }
     endTurn(); return true;
@@ -2923,6 +2927,7 @@
     if (!ch || R()() >= ch) return false;
     E.cancelTarget();
     log(`😾 ${p.name}不理你的指令，煩躁地甩頭低吼。（狂化：${RG.name(p.rage)}）`, 'warn');
+    fx({ k: 'toss', who: 'p' });   // 動作：甩頭低吼
     endTurn(); return true;
   }
   E._disobey = disobey;
@@ -3022,6 +3027,7 @@
       if (!E.subChoices(p).includes(pick)) { log('副系要選主系以外、吃過 5 顆以上核心的系。', 'warn'); return false; }
       p.sub = pick;
     }
+    fx({ k: 'evolve', cls: p.cls, evo: p.evo || 0, bsex: p.bsex, human: ev.to === D.EVO.humanForm });   // 動作：光繭
     p.evo = ev.to; p.skillPts += 1;
     const oh = S.st.maxhp; recalc(); p.hp = S.st.maxhp; p.mp = S.st.maxmp;
     fx({ k: 'area', cells: [[p.x, p.y]], c: 'holy' });

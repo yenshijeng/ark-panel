@@ -535,6 +535,8 @@
     if (!el) {
       el = document.createElement('div');
       el.innerHTML = '<span class="body"></span><span class="badge"></span>';
+      el.firstChild.style.setProperty('--idel', (-Math.random() * 2.8).toFixed(2) + 's');   // 待機呼吸：每個人錯開節奏
+      el.firstChild.style.setProperty('--ij', (0.88 + Math.random() * 0.24).toFixed(2));
       $('ents').appendChild(el);
       sprites.set(id, el);
       instant = true;
@@ -758,6 +760,12 @@
     if (p.buffs.aegis) pcls += ' buff-aegis';
     if (p.status.slow) pcls += ' slowed';
     if (p.buffs.avatar) pcls += ' avatar';
+    if (ARK && p.kind === 'beast') {   // 待機動作看階段與性格；狂化看得出來
+      pcls += ' evo' + (p.evo || 0);
+      const ti = D.TEMPERS ? D.TEMPERS.indexOf(p.temper) : -1; if (ti >= 0) pcls += ' tp' + ti;
+      const rs = E.rageStage(p); if (rs) pcls += ' rage' + rs;
+      if (p.main && D.BRANCHES[p.main]) pcls += ' br-' + p.main;
+    }
     const pel = placeSprite('p', p.x, p.y, p.buffs.avatar ? '😈' : D.CLASSES[p.cls].ch, pcls, blink, p.buffs.avatar ? '' : heroFile(p));
     const pb = (p.status.slow ? '🐌' : '') + (p.status.burn ? '🔥' : '') + (p.status.poison ? '🤢' : '') + (p.status.hexed ? '🪬' : '') + (p.status.stuck ? '⏳' : '');
     if (pel.lastChild.textContent !== pb) pel.lastChild.textContent = pb;
@@ -814,7 +822,7 @@
   function later(ms, fn) { if (ms > 0) setTimeout(fn, ms); else fn(); }
   function addEnt(cls, x, y, html, life) {
     const d = document.createElement('div');
-    const flat = IL && /^(area|trail)\b/.test(cls);   // 範圍、殘影貼在地板上
+    const flat = IL && /^(area|trail|ring)\b/.test(cls);   // 範圍、殘影貼在地板上
     d.className = cls; d.style.transform = flat ? posG(x, y) : pos(x, y);
     if (html != null) d.innerHTML = html;
     if (IL && !flat) d.style.zIndex = 10 + (x + y) * 2 + 1;
@@ -823,13 +831,33 @@
     return d;
   }
 
+  // 受傷：那一格上的立繪閃紅、晃一下（暴擊晃久一點）
+  function hurtAt(x, y, crit) {
+    for (const el of sprites.values()) {
+      if (el.dataset.x != x || el.dataset.y != y || el.classList.contains('dying')) continue;
+      const b = el.firstChild; if (b.classList.contains('lunge')) continue;
+      b.classList.remove('hurt', 'crit'); void b.offsetWidth; b.classList.add('hurt'); if (crit) b.classList.add('crit');
+      clearTimeout(b._ht); b._ht = setTimeout(() => b.classList.remove('hurt', 'crit'), crit ? 440 : 320);
+    }
+  }
+  // 飄起的光點：怪物倒下掉出的核心光（顏色看核心的系）、收回、進化、締約
+  function ashAt(x, y, n, delay, kind) {
+    if (!(x >= 0)) return;
+    const d = addEnt('ash' + (kind ? ' ' + kind : ''), x, y, '', delay + 1500);
+    let h = '';
+    for (let i = 0; i < n; i++) {
+      const ax = (Math.random() * 0.8 - 0.4) * CS, ay = -(0.2 + Math.random() * 0.9) * CS;
+      h += `<i style="--ax:${ax.toFixed(1)}px;--ay:${ay.toFixed(1)}px;--adx:${((Math.random() - .5) * 0.5 * CS).toFixed(1)}px;--ad:${(700 + Math.random() * 600) | 0}ms;--ae:${(delay + Math.random() * 300) | 0}ms"></i>`;
+    }
+    d.innerHTML = h;
+  }
   function playFx(S) {
     const list = S.fx.splice(0);
     let end = 0;
     for (const f of list) {
       const dl = f.delay || 0;
       if (f.k === 'lunge') {
-        end = Math.max(end, dl + 160);
+        end = Math.max(end, dl + 200);
         later(dl, () => {
           const el = sprites.get(f.who); if (!el) return;
           const b = el.firstChild;
@@ -845,19 +873,69 @@
           const lx = IL ? (f.dx - f.dy) * IK / R2 : f.dx, ly = IL ? (f.dx + f.dy) * IK / (2 * R2) : f.dy;
           b.style.setProperty('--lx', lx * CS * 0.35 + 'px');
           b.style.setProperty('--ly', ly * CS * 0.35 + 'px');
-          b.classList.remove('lunge'); void b.offsetWidth; b.classList.add('lunge');
+          b.classList.remove('lunge', 'hurt', 'crit', 'toss'); void b.offsetWidth; b.classList.add('lunge');
+          clearTimeout(b._lt); b._lt = setTimeout(() => b.classList.remove('lunge'), 300);
+          const br = ARK && f.who === 'p' && S.p.main && D.BRANCHES[S.p.main];   // 契約獸的攻擊帶主系的光
+          if (br) { const tx = S.p.x + f.dx, ty = S.p.y + f.dy; later(120, () => addEnt('hitfx br-' + S.p.main, tx, ty, '<i></i>', 420)); }
         });
       } else if (f.k === 'float') {
         end = Math.max(end, dl + 200);
         later(dl, () => {
           const d = addEnt('float ' + f.c + (f.big ? ' big' : ''), f.x, f.y, '<span></span>', 900);
           d.firstChild.textContent = f.t;
+          if (!/^(heal|miss|corrupt)$/.test(f.c) && /^-?\d/.test(f.t)) hurtAt(f.x, f.y, f.c === 'crit' || f.big);
         });
       } else if (f.k === 'die') {
         const el = sprites.get(f.uid); if (!el) continue;
         sprites.delete(f.uid);
         end = Math.max(end, dl + 200);
-        later(dl, () => { el.className += ' dying'; setTimeout(() => el.remove(), 400); });
+        later(dl, () => {
+          const boss = el.classList.contains('boss'), full = el.classList.contains('full');
+          el.firstChild.classList.remove('lunge', 'hurt', 'crit');
+          el.className += ' dying';
+          if (full) ashAt(+el.dataset.x, +el.dataset.y, boss ? 22 : 10, boss ? 0 : 280, f.br ? 'br br-' + f.br : el.classList.contains('mon') ? '' : 'dark');
+          setTimeout(() => el.remove(), boss ? 1350 : 750);
+        });
+      } else if (f.k === 'toss') {   // 狂化不聽話：甩頭低吼
+        end = Math.max(end, dl + 200);
+        later(dl, () => { const el = sprites.get(f.who); if (!el) return; const b = el.firstChild;
+          b.classList.remove('toss', 'lunge', 'hurt'); void b.offsetWidth; b.classList.add('toss'); clearTimeout(b._tt); b._tt = setTimeout(() => b.classList.remove('toss'), 620);
+          const d = addEnt('float fire', +el.dataset.x, +el.dataset.y, '<span></span>', 900); d.firstChild.textContent = '吼！'; });
+      } else if (f.k === 'recall') {   // 契約獸倒下：化成光收回契約符；本命獸死亡留下一顆魂核
+        end = Math.max(end, dl + 300);
+        later(dl, () => {
+          const u = FP.img('full/' + beastFile(f.cls, f.evo, f.bsex)) || FP.img(beastFile(f.cls, f.evo, f.bsex));
+          const g = addEnt('spr full pic recall' + (f.soul ? ' soul' : ''), f.x, f.y, '<span class="body"></span>', 1100);
+          if (u) g.firstChild.style.backgroundImage = `url("${u}")`;
+          ashAt(f.x, f.y, 14, 250, f.soul ? 'br soulmote' : 'br recallmote');
+          if (f.soul) later(700, () => addEnt('soulcore', f.x, f.y, '<i></i>', 2200));
+          const pe = sprites.get('p'); if (pe) { pe.classList.add('arriving'); }
+        });
+      } else if (f.k === 'summon') {   // 下一隻從光圈裡登場
+        end = Math.max(end, dl + 500);
+        later(dl, () => { const el = sprites.get('p'); if (!el) return; el.classList.remove('arriving');
+          addEnt('ring sumring', +el.dataset.x, +el.dataset.y, '', 900);
+          const b = el.firstChild; b.classList.remove('summon'); void b.offsetWidth; b.classList.add('summon'); clearTimeout(b._su); b._su = setTimeout(() => b.classList.remove('summon'), 700); });
+      } else if (f.k === 'evolve') {   // 進化：包進光繭再換成新的樣子；化形那一階多一圈花瓣
+        end = Math.max(end, dl + 400);
+        later(dl, () => { const el = sprites.get('p'); if (!el) return; const b = el.firstChild, nu = b.style.backgroundImage;
+          const old = FP.img('full/' + beastFile(f.cls, f.evo, f.bsex)); if (old) b.style.backgroundImage = `url("${old}")`;
+          el.classList.add('evolving'); if (f.human) el.classList.add('human');
+          addEnt('ring cocoon' + (f.human ? ' human' : ''), +el.dataset.x, +el.dataset.y, '', 1700);
+          later(650, () => { b.style.backgroundImage = nu; ashAt(+el.dataset.x, +el.dataset.y, f.human ? 26 : 16, 0, f.human ? 'br petal' : 'br evomote'); });
+          setTimeout(() => el.classList.remove('evolving', 'human'), 1500); });
+      } else if (f.k === 'capture' || f.k === 'flee') {   // 締約成功：縮成光收進契約符；掙脫後逃走：往旁邊淡出
+        const el = sprites.get(f.uid); if (!el) continue;
+        sprites.delete(f.uid);
+        end = Math.max(end, dl + 300);
+        later(dl, () => { el.className += f.k === 'capture' ? ' captured' : ' fled';
+          if (f.k === 'capture') ashAt(+el.dataset.x, +el.dataset.y, 12, 300, 'br capmote');
+          setTimeout(() => el.remove(), 900); });
+      } else if (f.k === 'capfail') {   // 締約失敗：掙扎、彈開
+        end = Math.max(end, dl + 300);
+        later(dl, () => { const el = sprites.get(f.uid); if (!el) return; const b = el.firstChild;
+          addEnt('ring capring', +el.dataset.x, +el.dataset.y, '', 600);
+          b.classList.remove('struggle', 'hurt'); void b.offsetWidth; b.classList.add('struggle'); clearTimeout(b._sg); b._sg = setTimeout(() => b.classList.remove('struggle'), 480); });
       } else if (f.k === 'proj') {
         const ms = f.ms || Math.max(120, 40 * Math.max(Math.abs(f.x1 - f.x0), Math.abs(f.y1 - f.y0)));
         end = Math.max(end, dl + ms);

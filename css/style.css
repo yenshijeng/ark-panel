@@ -607,8 +607,128 @@ body:not(.wide) #townModal .th-btns button { flex: 1; }
 @keyframes fstep { 50% { translate: 0 calc(var(--cs) * -0.1); } }
 .spr.full.frozen .body { filter: saturate(.3) brightness(1.2) drop-shadow(0 0 4px #8fd8ff); }
 .spr.full.stunned .body { filter: grayscale(.6) drop-shadow(0 0 1px #000); }
-.spr.full.dying .body { transform: rotate(80deg) translate(10%, 20%); opacity: .4; transition: transform .35s, opacity .35s; }
-.spr.full .body.lunge { animation: lunge 160ms ease-out; }
+/* ===== 角色動作（沿用斷誓者 M10-6，加上方舟的契約獸特色） =====
+   位移用 translate 屬性（畫面座標，不受翻面影響）；前傾、壓扁用 transform（跟著翻面） */
+:where(.spr.full.pic) .body { transform-origin: 50% 96%;
+  animation: var(--ianim, fidle) calc(var(--ibase, 2.8s) * var(--ij, 1)) ease-in-out var(--idel, 0s) infinite; }
+@keyframes fidle { 50% { transform: scale(calc(1 + .012 * var(--iamp, 1)), calc(1 + .028 * var(--iamp, 1))); } }
+@keyframes fbounce { 0%, 100% { translate: 0 0; transform: scale(1, 1); } 30% { translate: 0 calc(var(--cs) * -0.06 * var(--iamp, 1)); transform: scale(.98, 1.03); }
+  55% { translate: 0 0; transform: scale(1.04, .95); } 70% { transform: scale(1, 1); } }
+@keyframes fsway { 25% { transform: rotate(calc(2.5deg * var(--iamp, 1))) scale(1, 1.015); } 75% { transform: rotate(calc(-2.5deg * var(--iamp, 1))) scale(1, 1.015); } }
+/* 階段：幼體會輕輕彈跳，化形以後只微微呼吸 */
+.spr.full.evo0 .body { --ianim: fbounce; --iamp: 1.1; }
+.spr.full.evo2 .body, .spr.full.evo3 .body, .spr.full.evo4 .body { --iamp: .6; }
+/* 性格：黏人 0、高傲 1、膽小 2、好奇 3、倔強 4、溫吞 5、愛撒嬌 6、警戒心重 7、貪吃 8、安靜 9（D.TEMPERS 的順序） */
+.spr.full.tp0 .body { --ianim: fbounce; --ibase: 2.2s; }
+.spr.full.tp1 .body { --ibase: 3.8s; --iamp: 1.3; }
+.spr.full.tp2 .body { --ibase: 1.5s; --iamp: .7; }
+.spr.full.tp3 .body { --ianim: fsway; --ibase: 3.2s; }
+.spr.full.tp4 .body { --ibase: 3.2s; --iamp: 1.2; }
+.spr.full.tp5 .body { --ibase: 4.2s; --iamp: .8; }
+.spr.full.tp6 .body { --ianim: fbounce; --ibase: 2s; }
+.spr.full.tp7 .body { --ibase: 1.8s; --iamp: .8; }
+.spr.full.tp9 .body { --ibase: 4s; --iamp: .6; }
+.spr.full.evo2.tp0 .body, .spr.full.evo2.tp6 .body, .spr.full.evo3.tp0 .body, .spr.full.evo3.tp6 .body, .spr.full.evo4.tp0 .body, .spr.full.evo4.tp6 .body { --iamp: .45; }
+.spr.full.frozen .body, .spr.full.stunned .body { animation-play-state: paused; }
+/* 狂化：躁動微微泛紅光、失控邊緣會發抖、失控時紅光很強 */
+.spr.full.rage1 .body { filter: drop-shadow(0 0 1px rgba(0,0,0,.95)) drop-shadow(0 0 2px rgba(255,236,210,.28)) drop-shadow(0 3px 3px rgba(0,0,0,.6)) drop-shadow(0 0 4px rgba(255,70,40,.45)); }
+.spr.full.rage2 .body { filter: drop-shadow(0 0 1px rgba(0,0,0,.95)) drop-shadow(0 0 2px rgba(255,236,210,.28)) drop-shadow(0 3px 3px rgba(0,0,0,.6)) drop-shadow(0 0 6px rgba(255,50,30,.75));
+  animation: var(--ianim, fidle) calc(var(--ibase, 2.8s) * var(--ij, 1)) ease-in-out var(--idel, 0s) infinite, ftrem 2.2s linear infinite; }
+.spr.full.rage3 .body { animation: var(--ianim, fidle) calc(var(--ibase, 2.8s) * var(--ij, 1) * .6) ease-in-out var(--idel, 0s) infinite, ftrem .9s linear infinite, frage 1.1s ease-in-out infinite alternate; }
+@keyframes ftrem { 0%, 86%, 100% { translate: 0 0; } 88% { translate: calc(var(--cs) * -0.03) 0; } 91% { translate: calc(var(--cs) * 0.03) 0; } 94% { translate: calc(var(--cs) * -0.02) 0; } 97% { translate: calc(var(--cs) * 0.02) 0; } }
+@keyframes frage { from { filter: drop-shadow(0 0 1px rgba(0,0,0,.95)) drop-shadow(0 0 2px rgba(255,236,210,.28)) drop-shadow(0 3px 3px rgba(0,0,0,.6)) drop-shadow(0 0 6px rgba(255,40,20,.8)); } to { filter: drop-shadow(0 0 1px rgba(0,0,0,.95)) drop-shadow(0 0 2px rgba(255,236,210,.28)) drop-shadow(0 3px 3px rgba(0,0,0,.6)) drop-shadow(0 0 12px rgba(255,20,10,1)) saturate(1.3); } }
+/* 不聽指令：甩頭低吼 */
+.spr.full .body.toss { animation: ftoss 600ms ease-out; }
+@keyframes ftoss { 0% { transform: none; } 15% { transform: rotate(-12deg) scale(1.03, .97); } 35% { transform: rotate(10deg); } 55% { transform: rotate(-7deg); } 75% { transform: rotate(4deg); } 100% { transform: none; } }
+/* 攻擊：先往後蓄力再往前撲；契約獸帶主系的光 */
+.spr.full .body.lunge { animation: flunge 260ms cubic-bezier(.3,.7,.4,1); }
+@keyframes flunge {
+  0% { translate: 0 0; transform: none; }
+  35% { translate: calc(var(--lx) * -0.3) calc(var(--ly) * -0.3); transform: rotate(-5deg) scale(1.04, .95); }
+  60% { translate: var(--lx) var(--ly); transform: rotate(7deg) scale(.96, 1.05); }
+  100% { translate: 0 0; transform: none; } }
+.spr.full { --elc: rgba(255,255,255,0); }
+.br-undead { --elc: #b07cff; } .br-dragon { --elc: #ff6a3a; } .br-water { --elc: #5ab8ff; } .br-bug { --elc: #86e05a; } .br-mech { --elc: #ffe48a; }
+.spr.full.player[class*=" br-"] .body.lunge { filter: drop-shadow(0 0 1px rgba(0,0,0,.95)) drop-shadow(0 0 2px rgba(255,236,210,.28)) drop-shadow(0 3px 3px rgba(0,0,0,.6)) drop-shadow(0 0 5px var(--elc)) drop-shadow(0 0 10px var(--elc)); }
+.hitfx { position: absolute; left: 0; top: 0; width: var(--cs); height: var(--cs); pointer-events: none; }
+.hitfx i { position: absolute; left: 10%; top: 0; width: 80%; height: 80%; border-radius: 50%;
+  background: radial-gradient(circle, #fff 0%, var(--elc) 30%, transparent 70%); animation: fhit 400ms ease-out forwards; mix-blend-mode: screen; }
+@keyframes fhit { 0% { transform: scale(.3); opacity: 1; } 100% { transform: scale(1.4); opacity: 0; } }
+/* 受傷：閃紅、晃一下 */
+.spr.full .body.hurt { animation: fhurt 300ms ease-out; }
+.spr.full .body.hurt.crit { animation: fhurt 420ms ease-out; }
+@keyframes fhurt {
+  0% { translate: 0 0; filter: drop-shadow(0 0 1px rgba(0,0,0,.95)) brightness(2) sepia(1) saturate(6) hue-rotate(-40deg); }
+  20% { translate: calc(var(--cs) * -0.06) 0; transform: rotate(-4deg); }
+  45% { translate: calc(var(--cs) * 0.05) 0; transform: rotate(3deg); filter: drop-shadow(0 0 1px rgba(0,0,0,.95)) brightness(1.4) sepia(.6) saturate(3) hue-rotate(-40deg); }
+  100% { translate: 0 0; transform: none; filter: drop-shadow(0 0 1px rgba(0,0,0,.95)) drop-shadow(0 0 2px rgba(255,236,210,.28)) drop-shadow(0 3px 3px rgba(0,0,0,.6)); } }
+.spr .body.hurt:not(.lunge) { animation: fhurt 300ms ease-out; }
+/* 怪物倒下：往旁邊倒地變暗，身上飄起核心的光 */
+.spr.full.dying { opacity: 1; transition: none; }
+.spr.full.dying::before, .spr.full.dying::after, .spr.full.dying .badge { display: none; }
+.spr.full.dying .body { animation: fdie 700ms ease-in forwards; }
+.spr.full.boss.dying .body { animation-duration: 1300ms; }
+@keyframes fdie {
+  0% { transform: none; opacity: 1; }
+  14% { transform: rotate(-7deg) scale(1.05, .95); filter: drop-shadow(0 0 1px #000) brightness(2) sepia(1) saturate(5) hue-rotate(-40deg); }
+  55% { transform: rotate(82deg) translate(6%, 16%); filter: drop-shadow(0 0 1px #000) brightness(.7) saturate(.6); opacity: 1; }
+  100% { transform: rotate(88deg) translate(9%, 21%) scale(1, .85); filter: brightness(.15) blur(1.5px); opacity: 0; } }
+.spr.dying:not(.full) .body { transform: scale(.6) rotate(20deg); opacity: 0; transition: transform .35s, opacity .35s; }
+.ash { position: absolute; left: 0; top: 0; width: var(--cs); height: var(--cs); pointer-events: none; }
+.ash i { position: absolute; width: calc(var(--cs) * .07); height: calc(var(--cs) * .07); border-radius: 50%;
+  background: radial-gradient(circle, #ffb070 0%, #c2451c 45%, rgba(40,20,10,0) 75%);
+  left: calc(50% + var(--ax)); top: calc(85% + var(--ay)); animation: ashup var(--ad, 900ms) ease-out var(--ae, 0ms) forwards; opacity: 0; }
+.ash.dark i { background: radial-gradient(circle, #8a8078 0%, #3a3430 50%, rgba(0,0,0,0) 75%); }
+.ash.br i { width: calc(var(--cs) * .09); height: calc(var(--cs) * .09); background: radial-gradient(circle, #fff 0%, var(--elc) 40%, transparent 75%); }
+.ash.recallmote { --elc: #7fe8ff; } .ash.soulmote { --elc: #c9a8ff; } .ash.evomote { --elc: #fff4c0; } .ash.capmote { --elc: #7fe8ff; }
+.ash.petal { --elc: #ffb0d0; }
+.ash.petal i { border-radius: 60% 0 60% 0; }
+@keyframes ashup { 0% { opacity: 0; transform: translate(0, 0) scale(1); } 15% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--adx), calc(var(--cs) * -1.1)) scale(.4); } }
+/* 契約獸倒下：化成光、往上收回契約符 */
+.spr.recall { pointer-events: none; }
+.spr.recall::before, .spr.recall::after { display: none; }
+.spr.recall .body { animation: frecall 900ms ease-in forwards !important; }
+@keyframes frecall { 0% { filter: drop-shadow(0 0 1px rgba(0,0,0,.95)) drop-shadow(0 0 2px rgba(255,236,210,.28)) drop-shadow(0 3px 3px rgba(0,0,0,.6)); opacity: 1; transform: none; }
+  40% { filter: brightness(2.2) saturate(.4) drop-shadow(0 0 8px #7fe8ff); opacity: .9; transform: scale(.92, 1.04); }
+  100% { filter: brightness(3) drop-shadow(0 0 12px #7fe8ff); opacity: 0; transform: scale(.3, .5); translate: 0 calc(var(--cs) * -0.8); } }
+.spr.recall.soul .body { animation-name: fsoul !important; }
+@keyframes fsoul { 0% { filter: drop-shadow(0 0 1px rgba(0,0,0,.95)) drop-shadow(0 0 2px rgba(255,236,210,.28)) drop-shadow(0 3px 3px rgba(0,0,0,.6)); opacity: 1; } 45% { filter: grayscale(1) brightness(1.6) drop-shadow(0 0 8px #c9a8ff); opacity: .8; }
+  100% { filter: grayscale(1) brightness(2.5) drop-shadow(0 0 12px #c9a8ff); opacity: 0; transform: scale(.85, .3); } }
+.soulcore { position: absolute; left: 0; top: 0; width: var(--cs); height: var(--cs); pointer-events: none; }
+.soulcore i { position: absolute; left: 36%; top: 56%; width: 28%; height: 28%; border-radius: 50%;
+  background: radial-gradient(circle, #fff 0%, #d4b8ff 35%, rgba(150,100,255,.5) 60%, transparent 72%);
+  box-shadow: 0 0 12px #a87cff; animation: fsoulcore 2.2s ease-in-out forwards; }
+@keyframes fsoulcore { 0% { transform: translateY(calc(var(--cs) * -0.6)) scale(.3); opacity: 0; } 20% { transform: none; opacity: 1; }
+  35%, 65% { transform: scale(1.15); } 50%, 80% { transform: scale(.95); } 100% { transform: scale(.6); opacity: 0; } }
+.spr.full.arriving .body { opacity: 0; }
+/* 換上下一隻：從光圈裡登場 */
+.spr.full .body.summon { animation: fsummon 650ms cubic-bezier(.2,.9,.3,1.2) !important; }
+@keyframes fsummon { 0% { opacity: 0; transform: scale(.2, .2); filter: brightness(3) drop-shadow(0 0 10px #7fe8ff); }
+  60% { opacity: 1; transform: scale(1.08, .95); filter: brightness(1.4) drop-shadow(0 0 6px #7fe8ff); } 100% { transform: none; filter: drop-shadow(0 0 1px rgba(0,0,0,.95)) drop-shadow(0 0 2px rgba(255,236,210,.28)) drop-shadow(0 3px 3px rgba(0,0,0,.6)); } }
+.ring { position: absolute; left: 0; top: 0; width: var(--cs); height: var(--cs); pointer-events: none; border-radius: 50%; }
+.ring.sumring { box-shadow: 0 0 0 3px #7fe8ff, 0 0 14px #7fe8ff, inset 0 0 10px #7fe8ff; animation: fring 900ms ease-out forwards; }
+.ring.capring { box-shadow: 0 0 0 2px #ffd27a, 0 0 10px #ffb040; animation: fring 600ms ease-out forwards; }
+.ring.cocoon { box-shadow: 0 0 0 3px #fff4c0, 0 0 22px #fff0a0, inset 0 0 16px #fff4c0; animation: fcocoon 1700ms ease-in-out forwards; }
+.ring.cocoon.human { box-shadow: 0 0 0 3px #ffd0e4, 0 0 26px #ffb0d0, inset 0 0 18px #fff; }
+@keyframes fring { 0% { transform: scale(.3); opacity: 1; } 100% { transform: scale(1.6); opacity: 0; } }
+@keyframes fcocoon { 0% { transform: scale(.2); opacity: 0; } 30% { transform: scale(1.1); opacity: 1; } 45% { transform: scale(.9); } 60% { transform: scale(1.25); opacity: 1; } 100% { transform: scale(2); opacity: 0; } }
+/* 進化：包進光繭，光散去後換成新的樣子 */
+.spr.full.evolving .body { animation: fevolve 1400ms ease-in-out !important; }
+@keyframes fevolve { 0% { filter: drop-shadow(0 0 1px rgba(0,0,0,.95)) drop-shadow(0 0 2px rgba(255,236,210,.28)) drop-shadow(0 3px 3px rgba(0,0,0,.6)); transform: none; } 35% { filter: brightness(3) saturate(0) drop-shadow(0 0 14px #fff4c0); transform: scale(.9, 1.05); }
+  46% { filter: brightness(4) saturate(0) drop-shadow(0 0 18px #fff); transform: scale(1.1, .95); }
+  60% { filter: brightness(2.6) drop-shadow(0 0 14px #fff4c0); transform: scale(1.06); } 100% { filter: drop-shadow(0 0 1px rgba(0,0,0,.95)) drop-shadow(0 0 2px rgba(255,236,210,.28)) drop-shadow(0 3px 3px rgba(0,0,0,.6)); transform: none; } }
+.spr.full.evolving.human .body { animation-duration: 1600ms !important; }
+/* 締約：成功縮成光收進契約符；失敗掙扎彈開；逃走往旁邊淡出 */
+.spr.full.captured::before, .spr.full.captured::after, .spr.full.captured .badge, .spr.full.fled::after, .spr.full.fled .badge { display: none; }
+.spr.full.captured .body { animation: fcapture 850ms ease-in forwards !important; }
+@keyframes fcapture { 0% { filter: drop-shadow(0 0 1px rgba(0,0,0,.95)) drop-shadow(0 0 2px rgba(255,236,210,.28)) drop-shadow(0 3px 3px rgba(0,0,0,.6)); transform: none; } 35% { filter: brightness(2.5) drop-shadow(0 0 10px #7fe8ff); transform: scale(1.05); }
+  100% { filter: brightness(4) drop-shadow(0 0 14px #7fe8ff); transform: scale(.05); opacity: .2; translate: 0 calc(var(--cs) * -0.9); } }
+.spr.full .body.struggle { animation: fstruggle 460ms linear !important; }
+@keyframes fstruggle { 0%, 100% { translate: 0 0; transform: none; } 15% { translate: calc(var(--cs) * -0.07) 0; transform: rotate(-6deg); } 30% { translate: calc(var(--cs) * 0.07) 0; transform: rotate(6deg); }
+  45% { translate: calc(var(--cs) * -0.05) 0; } 60% { translate: calc(var(--cs) * 0.05) 0; transform: scale(1.08); } 80% { translate: 0 0; transform: scale(1.02); } }
+.spr.full.fled .body { animation: ffled 800ms ease-in forwards !important; }
+@keyframes ffled { to { translate: calc(var(--cs) * 0.9) calc(var(--cs) * -0.2); opacity: 0; filter: blur(2px); } }
 
 /* 灰羽獵人（M7-7）：捕獸夾、箭雨預告 */
 .gfx.trap { display: flex; align-items: center; justify-content: center; font-size: calc(var(--cs) * 0.5); opacity: 0.85; filter: drop-shadow(0 0 3px #000); }
