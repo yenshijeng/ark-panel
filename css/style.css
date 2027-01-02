@@ -687,7 +687,7 @@ body.wide #skills .skill .ico .icn { width: 32px; height: 32px; }
 body.tx .cell.door { box-shadow: inset 0 0 0 2px rgba(255,214,140,.55), 0 0 10px rgba(255,200,120,.35); }
 .doorfx .wp-lb { color: #ffe6b0; }
 /* ark M7：學院的晚上——畫面暗一點、偏藍 */
-body.night #tiles { filter: brightness(.62) saturate(.8) hue-rotate(-12deg); transition: filter .6s; }
+body.night #tiles, body.night #isoart { filter: brightness(.62) saturate(.8) hue-rotate(-12deg); transition: filter .6s; }
 body.night #world::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 50%, rgba(255,210,140,.10), rgba(20,30,70,.28) 70%); }
 
 /* ark M7：事件點（祁朔、溫禾）要看得到：學院手繪圖上也要閃，下面標名字 */
@@ -695,3 +695,41 @@ body.tx #tiles.campart .cell.event, .cell.event[data-lb] { font-size: calc(var(-
 .cell.event[data-lb]::after { content: attr(data-lb); position: absolute; top: 100%; left: 50%; transform: translateX(-50%); white-space: nowrap;
   font-size: max(10px, calc(var(--cs) * 0.3)); line-height: 1.3; color: #ffe2c4; background: rgba(0, 0, 0, .6); padding: 0 5px; border-radius: 4px; text-shadow: 0 1px 2px #000; pointer-events: none; z-index: 3; }
 body.night .cell.event { filter: brightness(1.6); }
+
+/* ---------- 斜角視角：地板壓成菱形，人物和牆站起來 ---------- */
+#plane { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+body.iso #plane .cell { font-size: 0; }
+body.iso #plane .cell[data-t]::before { content: attr(data-t); position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-size: calc(var(--cs) * 0.62); transform: rotate(-45deg) scale(1, 2); pointer-events: none; }
+body.iso #plane .cell.fog[data-t]::before { opacity: .55; }
+body.iso #plane .cell.gicn::after { transform: rotate(-45deg) scale(1, 2) translateY(-18%); }
+#ufx { position: absolute; inset: 0; pointer-events: none; }
+#ufx .wp-ring, #ufx .wp-ring2, #ufx .wp-glow, #ufx .pg-glow, #ufx .pg-mute { scale: 1 .5; }   /* 斜角視角：地上的光圈壓扁貼地，光柱、門、字照樣站著 */
+.wblk { position: absolute; left: 0; top: 0; pointer-events: none; transition: opacity .25s; }
+.wblk i { position: absolute; inset: 0; background-color: #2b2420; background-image: var(--wtx); background-size: calc(var(--cs) * 2) calc(var(--cs) * 2); }
+.wblk .wt { filter: brightness(1.05); }
+.wblk .wl { filter: brightness(.55); }
+.wblk .wr { filter: brightness(.38); }
+.wblk.fog { filter: brightness(.4) saturate(.5); }
+.wblk.hidden { display: none; }
+.wblk.see { opacity: .35; }
+
+/* ---------- 走路（M10-2）：順走時等速滑動、左右腳輪流擺動；地圖按住不放不要捲動或選字 ---------- */
+:root { --wms: 170ms; }
+#view { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+body.walking #world { transition: transform var(--wms) linear; }
+body.walking .spr.player { transition: transform var(--wms) linear; }
+body.walking .spr.ally { transition: transform var(--wms) linear; }
+.spr.full.step .body { animation-name: fstepL; }
+.spr.full.step.alt .body { animation-name: fstepR; }
+body.walking .spr.full.player.step .body { animation-duration: var(--wms); animation-timing-function: linear; }
+@keyframes fstepL { 50% { translate: 0 calc(var(--cs) * -0.08); rotate: -3deg; } }
+@keyframes fstepR { 50% { translate: 0 calc(var(--cs) * -0.08); rotate: 3deg; } }
+#isoart { position: absolute; left: 0; top: 0; background-repeat: no-repeat; background-size: 100% 100%; pointer-events: none; display: none; }
+body.iso #isoart.on { display: block; }
+
+/* ark：斜角視角時事件點的名字改成站著的標籤（放在 #ufx） */
+.evlb { position: absolute; transform: translate(-50%, 0); white-space: nowrap; font-size: max(10px, calc(var(--cs) * 0.3)); line-height: 1.3; color: #ffe2c4;
+  background: rgba(0, 0, 0, .6); padding: 0 5px; border-radius: 4px; text-shadow: 0 1px 2px #000; pointer-events: none; z-index: 9999; }
+.evlb.hidden { display: none; }
+body.iso .cell.event[data-lb]::after { display: none; }

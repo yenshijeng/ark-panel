@@ -15,7 +15,7 @@ rules = json.load(open(root + '/loader/rules.json', encoding='utf-8'))
 js = """const rules=%s;let t=process.argv[1];for(const r of rules){if(!r.enabled)continue;const m=r.find.match(/^\\/(.*)\\/([a-z]*)$/s);t=m?t.replace(new RegExp(m[1],m[2]),r.replace):t.split(r.find).join(r.replace)}console.log(t)""" % json.dumps(rules, ensure_ascii=False)
 sample = '[[ARK]]{"a":1}[[/ARK]]（以上是面板狀態，下面是主角這一輪的行動。請寫〔好感:牠的名字＋〕。）\n\n我摸摸牠'
 out = subprocess.run(['node', '-e', js, sample], capture_output=True, text=True).stdout
-check('版面規則：狀態換成提示、提醒句整段藏起來', out.strip() == '🐾 已附遊戲狀態\n\n我摸摸牠')
+check('版面規則：狀態換成提示（附一份備援啟動碼）、提醒句整段藏起來', out.strip().startswith('🐾 已附遊戲狀態<img') and 'FP_LOADER' in out and out.strip().endswith('>\n\n我摸摸牠'))
 out = subprocess.run(['node', '-e', js, '小狐蹭了蹭你的手。\n〔好感:小狐＋〕'], capture_output=True, text=True).stdout
 check('版面規則：好感回報包成看不見的字（文字還在）', '<span style="font-size:0">〔好感:小狐＋〕</span>' in out)
 with sync_playwright() as p:

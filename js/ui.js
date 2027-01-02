@@ -5,6 +5,12 @@
   let privBeast = null;
   const $ = id => document.getElementById(id);
   const P_MS = 130, M_MS = 170;
+  // 斜角視角（預設）：地板旋轉 45 度再壓扁成菱形；玩家可切回俯視（記在這台瀏覽器）
+  let ISO = true; try { ISO = localStorage.getItem('fp-iso') !== '0'; } catch (e) { }
+  let IL = false, OX = 0, blocks = [];
+  let IK = 1;
+  const R2 = Math.SQRT2, WALL_H = 0.8;
+  const pj = (gx, gy) => [OX + (gx - gy) * IK / R2, (gx + gy) * IK / (2 * R2)];   // 格子座標（像素）→ 畫面座標
   let VIEW = 11, HALF = 5, CS = 40, WIDE = false;
   let tiles = [], tileCache = [], curLevel = null;
   const sprites = new Map();
@@ -137,6 +143,9 @@
       E.debugLevels(5); render();
     };
     $('btnRank').onclick = openRank;
+    const isoLabel = () => { $('btnIso').textContent = ISO ? '▦ 切換俯視' : '◇ 切換斜角'; };
+    isoLabel();
+    $('btnIso').onclick = () => { ISO = !ISO; try { localStorage.setItem('fp-iso', ISO ? '1' : '0'); } catch (e) { } isoLabel(); curLevel = null; if (E.state()) render(); };
     $('btnNotice').onclick = openNotice;
     $('btnNoticeClose').onclick = closeNotice;
     FP.Notice.onChange = () => { $('noticeDot').classList.toggle('hidden', !FP.Notice.unread()); if (!$('noticeModal').classList.contains('hidden')) renderNotice(); };
@@ -145,6 +154,7 @@
     FP.Rank.onChange = () => { if (!$('rankModal').classList.contains('hidden')) renderRank(); };
     $('btnDebug').classList.toggle('hidden', !FP.CONFIG.debug.levelUp);
     $('view').addEventListener('click', onTap);
+    bindHold();
   }
 
   // 二次確認（不用 confirm()）
@@ -220,16 +230,22 @@
   // ---------- 點擊地圖 ----------
   function tileFromEvent(ev) {
     const r = $('world').getBoundingClientRect();
+    if (IL) {
+      const X = (ev.clientX - r.left - OX) / IK, Y = (ev.clientY - r.top) / IK;
+      return { x: Math.floor((X / R2 + R2 * Y) / CS), y: Math.floor((R2 * Y - X / R2) / CS) };
+    }
     return { x: Math.floor((ev.clientX - r.left) / CS), y: Math.floor((ev.clientY - r.top) / CS) };
   }
   // 第一次玩：提示點地圖移動（點過一次就不再出現，記在這台瀏覽器）
   let tapSeen = false; try { tapSeen = localStorage.getItem(FP.CONFIG.game + '-taphint') === '1'; } catch (e) { }
   function tapDone() { if (tapSeen) return; tapSeen = true; try { localStorage.setItem(FP.CONFIG.game + '-taphint', '1'); } catch (e) { } $('tapHint').classList.add('hidden'); }
+  FP.cellAt = (cx, cy) => tileFromEvent({ clientX: cx, clientY: cy });
   function onTap(ev) {
+    if (eatClick) { eatClick = false; return; }
     const S = E.state(); if (!S || S.dead) return;
+    const { x, y } = tileFromEvent(ev);   // 先算點到哪一格，再收提示（提示收掉版面會往上移）
     tapDone();
     const lv = S.lv, p = S.p;
-    const { x, y } = tileFromEvent(ev);
     if (x < 0 || y < 0 || x >= lv.w || y >= lv.h) return;
     stopWalk();
     if (S.mode === 'target') return act(() => E.castAt(x, y));
@@ -256,38 +272,94 @@
     const S = E.state(), lv = S.lv;
     return new Set(lv.mons.filter(m => lv.vis[m.x + m.y * lv.w]).map(m => m.uid));
   }
-  function startWalk(tx, ty, toMonster, talk) { walk = { tx, ty, toMonster, talk, seen: visibleMonIds(), hp: E.state().p.hp, steps: 0 }; walkStep(); }
-  function stopWalk() { walk = null; }
-  function walkStep() {
-    if (!walk) return;
-    const S = E.state(), lv = S.lv, p = S.p, w = walk;
-    if (S.dead || w.steps++ > 40) return stopWalk();
-    if (p.x === w.tx && p.y === w.ty) return stopWalk();
-    if (w.toMonster && Math.max(Math.abs(w.tx - p.x), Math.abs(w.ty - p.y)) <= 1) {
-      stopWalk();
-      if (w.talk) act(() => E.move(Math.sign(w.tx - p.x), Math.sign(w.ty - p.y), true));
-      return;
-    }
+  // ---------- 走路（M10-2）----------
+  // 視野裡沒有敵人時一路走不停頓（一回合照算，只是不等怪物）；按住地圖不放就朝手指／游標一直走
+  const WALK_MS = 170;
+  const hostileInView = () => { const S = E.state(), lv = S.lv; return lv.mons.some(m => m.hp > 0 && m.faction === 'enemy' && !m.under && lv.vis[m.x + m.y * lv.w]); };
+  function startWalk(tx, ty, toMonster, talk, hold) { walk = { tx, ty, toMonster, talk, hold, seen: visibleMonIds(), hp: E.state().p.hp, steps: 0 }; walkStep(); }
+  function stopWalk() { walk = null; document.body.classList.remove('walking'); }
+  function nextStep(tx, ty) {
+    const S = E.state(), lv = S.lv, p = S.p;
     const map = new Uint8Array(lv.map);
     for (let i = 0; i < map.length; i++) if (!lv.seen[i]) map[i] = T.WALL;
-    const dist = FP.bfs(map, lv.w, lv.h, w.tx, w.ty);
+    const dist = FP.bfs(map, lv.w, lv.h, tx, ty);
     let best = null, bd = dist[p.x + p.y * lv.w];
-    if (bd < 0) return stopWalk();
+    if (bd < 0) return null;
     for (const [dx, dy] of DIR8) {
       const nx = p.x + dx, ny = p.y + dy;
       if (!E.passable(nx, ny) || E.monAt(nx, ny)) continue;
       const d = dist[nx + ny * lv.w];
       if (d >= 0 && d < bd) { bd = d; best = [dx, dy]; }
     }
-    if (!best) return stopWalk();
+    return best;
+  }
+  function walkStep() {
+    if (!walk) return;
+    const S = E.state(), lv = S.lv, p = S.p, w = walk;
+    if (S.dead || (!w.hold && w.steps++ > 40)) return stopWalk();
+    if (w.hold) { const c = holdCell(); if (c) { w.tx = c.x; w.ty = c.y; const m = lv.vis[c.x + c.y * lv.w] && E.monAt(c.x, c.y); w.toMonster = !!m; w.talk = false; } }
+    const again = () => { if (walk === w) w.hold && !holding ? stopWalk() : walkStep(); };
+    if (p.x === w.tx && p.y === w.ty) { if (w.hold) return setTimeout(again, 120); return stopWalk(); }
+    const near = Math.max(Math.abs(w.tx - p.x), Math.abs(w.ty - p.y)) <= 1;
+    if (w.toMonster && w.hold) {   // 按住在怪物身上：射得到就射、貼身就砍
+      const m = E.monAt(w.tx, w.ty);
+      if (m && E.canShoot(m)) return act(() => E.shoot(m), () => setTimeout(again, 60));
+      if (m && near) return act(() => E.move(Math.sign(w.tx - p.x), Math.sign(w.ty - p.y)), () => setTimeout(again, 60));
+    } else if (w.toMonster && near) {
+      stopWalk();
+      if (w.talk) act(() => E.move(Math.sign(w.tx - p.x), Math.sign(w.ty - p.y), true));
+      return;
+    }
+    const best = nextStep(w.tx, w.ty);
+    if (!best) return w.hold ? setTimeout(again, 120) : stopWalk();
+    if (!hostileInView() && !busy) {
+      // 順走：這一步直接把回合跑完，畫面用等速滑過去，不等怪物
+      document.body.classList.add('walking');
+      if (!E.move(best[0], best[1])) return stopWalk();
+      if (E.state().turnPending) E.finishTurn();
+      render(); checkShrine();
+      if (checkEvent() || checkTalk()) return stopWalk();
+      if (!w.hold) {
+        const now = visibleMonIds();
+        for (const id of now) if (!w.seen.has(id)) { note('發現敵人，停下腳步。'); return stopWalk(); }
+        if (E.state().p.hp < w.hp) return stopWalk();
+        w.seen = now;
+      }
+      return setTimeout(again, WALK_MS);
+    }
+    document.body.classList.remove('walking');
     act(() => E.move(best[0], best[1]), ok => {
-      if (!walk || !ok) return stopWalk();
-      const now = visibleMonIds();
-      for (const id of now) if (!walk.seen.has(id)) { note('發現敵人，停下腳步。'); return stopWalk(); }
-      if (E.state().p.hp < walk.hp) return stopWalk();
-      walk.seen = now;
-      walkStep();
+      if (walk !== w || !ok) return stopWalk();
+      if (!w.hold) {
+        const now = visibleMonIds();
+        for (const id of now) if (!w.seen.has(id)) { note('發現敵人，停下腳步。'); return stopWalk(); }
+        if (E.state().p.hp < w.hp) return stopWalk();
+        w.seen = now;
+      }
+      again();
     });
+  }
+  // 按住不放：0.25 秒後進入「一直走」，放開就停；放開時不要再觸發一次點擊
+  let holding = false, holdPt = null, holdTimer = 0, eatClick = false;
+  function holdCell() { if (!holdPt) return null; const S = E.state(), lv = S.lv, c = tileFromEvent(holdPt); return c.x < 0 || c.y < 0 || c.x >= lv.w || c.y >= lv.h ? null : c; }
+  function bindHold() {
+    const v = $('view');
+    v.addEventListener('pointerdown', ev => {
+      if (ev.button > 0) return;
+      const S = E.state(); if (!S || S.dead || S.mode === 'target') return;
+      holdPt = { clientX: ev.clientX, clientY: ev.clientY };
+      clearTimeout(holdTimer);
+      holdTimer = setTimeout(() => {
+        if (!holdPt) return;
+        holding = true; eatClick = true; tapDone();
+        const c = holdCell(); if (!c) return;
+        stopWalk(); startWalk(c.x, c.y, false, false, true);
+      }, 250);
+    });
+    v.addEventListener('pointermove', ev => { if (holdPt) holdPt = { clientX: ev.clientX, clientY: ev.clientY }; });
+    const end = () => { clearTimeout(holdTimer); holdPt = null; if (holding) { holding = false; if (walk && walk.hold) walk.hold = false, walk.tx = E.state().p.x, walk.ty = E.state().p.y; } };
+    v.addEventListener('pointerup', end); v.addEventListener('pointercancel', end); v.addEventListener('pointerleave', end);
+    v.addEventListener('contextmenu', ev => ev.preventDefault());
   }
 
   // ---------- 繪製 ----------
@@ -297,11 +369,19 @@
   const CAMP_FX = { ash: { wp: [0.19, 0.38], portal: [0.38, -0.42] }, abbey: { wp: [-0.21, 0.38], portal: [0.07, 0.31] }, oasis: { wp: [0.45, 0] } };
   function buildLevel(lv) {
     curLevel = lv;
-    const world = $('world'), layer = $('tiles');
-    world.style.width = lv.w * CS + 'px';
-    world.style.height = lv.h * CS + 'px';
+    const world = $('world'), layer = $('tiles'), plane = $('plane');
+    const camp = lv.area.type === 'camp';
+    IL = ISO && (!camp || !!(FP.IMG.base && FP.IMG.campIso && FP.IMG.campIso[lv.campId]));   // 營地要有斜角版的圖才用斜角
+    IK = WIDE ? 1.3 : 1.05;   // 菱形格子放大一點，人物才不會顯得太小
+    document.body.classList.toggle('iso', IL);
+    OX = IL ? lv.h * CS * IK / R2 : 0;
+    const isoW = (lv.w + lv.h) * CS * IK / R2;
+    world.style.width = (IL ? isoW : lv.w * CS) + 'px';
+    world.style.height = (IL ? isoW / 2 : lv.h * CS) + 'px';
+    plane.style.width = lv.w * CS + 'px'; plane.style.height = lv.h * CS + 'px';
+    plane.style.transform = IL ? `translate(${OX}px, 0) scale(${IK}) scale(1, .5) rotate(45deg)` : '';
     layer.style.gridTemplateColumns = `repeat(${lv.w}, ${CS}px)`;
-    const art0 = lv.area.type === 'camp' && FP.IMG.base ? FP.img(FP.IMG.camp[lv.campId]) : '';
+    const art0 = camp && FP.IMG.base ? FP.img((IL ? FP.IMG.campIso : FP.IMG.camp)[lv.campId]) : '';
     const art = art0 && artOk[art0] === true ? art0 : '';
     if (art0 && artOk[art0] === undefined) {
       artOk[art0] = 'wait';
@@ -310,9 +390,13 @@
       im.onerror = () => { artOk[art0] = false; };
       im.src = art0;
     }
-    layer.classList.toggle('campart', !!art);
-    layer.style.backgroundImage = art ? `url("${art}")` : '';
-    layer.style.backgroundSize = art ? `${lv.w * CS}px ${lv.h * CS}px` : '';
+    layer.classList.toggle('campart', !!art || (IL && camp));
+    layer.style.backgroundImage = art && !IL ? `url("${art}")` : '';
+    layer.style.backgroundSize = art && !IL ? `${lv.w * CS}px ${lv.h * CS}px` : '';
+    // 斜角營地：圖本身就是斜角畫的，貼在沒有旋轉的那一層，大小跟菱形地圖一樣
+    const ia = $('isoart'); ia.classList.toggle('on', IL && camp && !!art);
+    ia.style.backgroundImage = IL && camp && art ? `url("${art}")` : '';
+    ia.style.width = world.style.width; ia.style.height = world.style.height;
     layer.innerHTML = '';
     tiles = []; tileCache = [];
     for (let i = 0; i < lv.w * lv.h; i++) {
@@ -324,13 +408,40 @@
       tiles.push(d); tileCache.push({ cls: 'cell void', txt: '' });
     }
     $('ents').innerHTML = '';
+    blocks = [];
+    if (IL && !camp) {
+      // 牆：只立起旁邊有路的那幾格，畫成有頂面和兩個側面的方塊
+      const st = STYLE[lv.area.style] || (lv.area.type === 'field' ? STYLE.wild : STYLE.crypt);
+      const tf = FP.IMG.base && FP.IMG.tex[st[1]];
+      const wtx = tf ? `url("${new URL(FP.IMG.base + 'tex/' + tf + '.webp', document.baseURI).href}")` : 'none';
+      const Wd = CS * IK * R2, Hd = Wd / 2, Hw = CS * WALL_H;
+      for (let i = 0; i < lv.w * lv.h; i++) {
+        if (lv.map[i] !== T.WALL) continue;
+        const x = i % lv.w, y = (i / lv.w) | 0;
+        let edge = false;
+        for (const [dx, dy] of DIR8) { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < lv.w && ny < lv.h && lv.map[nx + ny * lv.w] !== T.WALL) { edge = true; break; } }
+        if (!edge) continue;
+        const d = document.createElement('div'); d.className = 'wblk hidden';
+        d.style.width = Wd + 'px'; d.style.height = Hd + Hw + 'px';
+        d.style.transform = `translate(${pj(x * CS, (y + 1) * CS)[0]}px, ${pj(x * CS, y * CS)[1] - Hw}px)`;
+        d.style.zIndex = 10 + (x + y) * 2;
+        d.style.setProperty('--wtx', wtx);
+        const h2 = Hd / 2;
+        d.innerHTML = `<i class="wl" style="clip-path:polygon(0 ${h2}px,50% ${Hd}px,50% ${Hd + Hw}px,0 ${h2 + Hw}px)"></i>` +
+          `<i class="wr" style="clip-path:polygon(50% ${Hd}px,100% ${h2}px,100% ${h2 + Hw}px,50% ${Hd + Hw}px)"></i>` +
+          `<i class="wt" style="clip-path:polygon(50% 0,100% ${h2}px,50% ${Hd}px,0 ${h2}px)"></i>`;
+        $('ents').appendChild(d); blocks.push({ i, x, y, d, cls: '' });
+      }
+    }
     // 傳送點特效：法陣、光柱、光點（地圖上每個傳送點一組）
-    const fx = $('fx'); fx.innerHTML = ''; wpFx = [];
-    const off = (art && CAMP_FX[lv.campId]) || {}, ow = off.wp || [0, 0], op = off.portal || [0, 0];
+    $('fx').innerHTML = ''; $('ufx').innerHTML = '';
+    const fx = IL ? $('ufx') : $('fx'); wpFx = [];   // 斜角視角：特效改放在站著的那一層
+    const at = (d, cx, cy) => { const [X, Y] = IL ? pj(cx * CS, cy * CS) : [cx * CS, cy * CS]; d.style.left = X + 'px'; d.style.top = Y + 'px'; };
+    const off = (art && !IL && CAMP_FX[lv.campId]) || {}, ow = off.wp || [0, 0], op = off.portal || [0, 0];
     for (let i = 0; i < lv.w * lv.h; i++) if (lv.map[i] === T.WP) {
       const d = document.createElement('div');
       d.className = 'wpfx hidden';
-      d.style.left = ((i % lv.w) + 0.5 + ow[0]) * CS + 'px'; d.style.top = (((i / lv.w) | 0) + 0.5 + ow[1]) * CS + 'px';
+      at(d, (i % lv.w) + 0.5 + ow[0], ((i / lv.w) | 0) + 0.5 + ow[1]);
       d.innerHTML = '<i class="wp-glow"></i><i class="wp-ring"></i><i class="wp-ring2"></i><i class="wp-beam"></i><i class="wp-sp s1"></i><i class="wp-sp s2"></i><i class="wp-sp s3"></i><i class="wp-sp s4"></i><b class="wp-lb">傳送點</b>';
       fx.appendChild(d); wpFx.push({ i, d, cls: '' });
     }
@@ -342,7 +453,7 @@
     };
     pFx = [];
     for (let i = 0; i < lv.w * lv.h; i++) if (lv.map[i] === T.PORTAL) {
-      const d = mkGate(); d.style.left = ((i % lv.w) + 0.5 + op[0]) * CS + 'px'; d.style.top = (((i / lv.w) | 0) + 0.5 + op[1]) * CS + 'px';
+      const d = mkGate(); at(d, (i % lv.w) + 0.5 + op[0], ((i / lv.w) | 0) + 0.5 + op[1]);
       pFx.push({ i, d, cls: '' });
     }
     pOpen = lv.area.type === 'camp' ? null : { d: mkGate(), cls: '', at: -1 };
@@ -356,14 +467,14 @@
         while (q.length) { const j = q.pop(), cx = j % lv.w, cy = (j / lv.w) | 0; x0 = Math.min(x0, cx); x1 = Math.max(x1, cx); y1 = Math.max(y1, cy);
           for (const [dx, dy] of DIR8) { const k = (cx + dx) + (cy + dy) * lv.w; if (!done.has(k) && E.isTent(cx + dx, cy + dy)) { done.add(k); q.push(k); } } }
         const d = document.createElement('div'); d.className = 'tentfx';
-        d.style.left = ((x0 + x1 + 1) / 2) * CS + 'px'; d.style.top = (y1 + 0.5) * CS + 'px';
+        at(d, (x0 + x1 + 1) / 2, y1 + 0.5);
         d.innerHTML = '<b class="wp-lb">⛺ 帳篷</b>'; fx.appendChild(d);
       }
     }
     // ark M7：門的下面標出通往哪個場景
     for (const dr of (lv.doors || [])) {
       const d = document.createElement('div'); d.className = 'tentfx doorfx';
-      d.style.left = (dr.x + 0.5) * CS + 'px'; d.style.top = (dr.y + (dr.y === 0 ? 0.9 : dr.y === lv.h - 1 ? -0.4 : 0.5)) * CS + 'px';
+      at(d, dr.x + 0.5, dr.y + (dr.y === 0 ? 0.9 : dr.y === lv.h - 1 ? -0.4 : 0.5));
       d.innerHTML = '<b class="wp-lb">' + esc((D.AREAS[dr.to] && (dr.to === 'camp' ? D.CAMPS.academy.name : D.AREAS[dr.to].name)) || '') + '</b>'; fx.appendChild(d);
     }
     sprites.clear();
@@ -414,9 +525,12 @@
     if (t === T.QUICK) return [base + ' quick', ''];
     return [base, ''];
   }
-  const pos = (x, y) => `translate(${x * CS}px, ${y * CS}px)`;
+  // 某一格中心在螢幕上的位置（測試和之後的功能用）
+  FP.screenOf = (x, y) => { const r = $('world').getBoundingClientRect(); const [X, Y] = IL ? pj((x + 0.5) * CS, (y + 0.5) * CS) : [(x + 0.5) * CS, (y + 0.5) * CS]; return [r.left + X, r.top + Y]; };
+  const posG = (x, y) => `translate(${x * CS}px, ${y * CS}px)`;   // 貼在地板上的東西
+  const pos = (x, y) => { if (!IL) return posG(x, y); const [X, Y] = pj((x + 0.5) * CS, (y + 0.5) * CS); return `translate(${X - CS / 2}px, ${Y - CS * 0.9}px)`; };   // 站著的東西
 
-  function placeSprite(id, x, y, ch, cls, instant, pic) {
+  function placeSprite(id, x, y, ch, cls, instant, pic, look) {
     let el = sprites.get(id);
     if (!el) {
       el = document.createElement('div');
@@ -431,17 +545,30 @@
     if (instant) { void el.offsetWidth; el.style.transition = ''; }
     delete el.dataset.hidden;
     const fu = FP.fullPic(pic);
-    if (fu) pic = fu;
+    if (fu) {
+      pic = fu;
+      // 有正面／背面／側面三張圖的人物：照移動方向換圖（往上走看背影、往下看正面、正左右看側面）
+      const base = fu.slice(5);
+      if (FP.IMG.dirs && FP.IMG.dirs.has(base)) {
+        const px = el.dataset.x != null ? +el.dataset.x : x, py = el.dataset.y != null ? +el.dataset.y : y;
+        if (!instant && (x !== px || y !== py)) faceTo(el, x - px, y - py);
+        else if (look) lookAt(el, look[0] - x, look[1] - y);
+        pic = fu + ({ b: '_b', s: '_s' }[el._face] || '');
+      }
+    }
     const u = pic ? FP.img(pic) : '';
     el.className = 'spr ' + cls + (u && !el.dataset.bad ? ' pic' : '') + (fu && !el.dataset.bad ? ' full' : '');
     if (fu) {
       // 全身立繪：下面一排擋住上面一排、往左走就翻面、每走一步晃一下
-      el.style.zIndex = 10 + y + (cls.startsWith('player') ? 0.5 : 0);
+      el.style.zIndex = IL ? 10 + (x + y) * 2 + 1 : 10 + y;
       const px = el.dataset.x != null ? +el.dataset.x : x, py = el.dataset.y != null ? +el.dataset.y : y;
-      if (x < px) el.style.setProperty('--fx', -1); else if (x > px) el.style.setProperty('--fx', 1);
-      if (!instant && (x !== px || y !== py)) { el.classList.remove('step'); void el.offsetWidth; el.classList.add('step'); clearTimeout(el._st); el._st = setTimeout(() => el.classList.remove('step'), 400); }
+      const sx = IL ? (x - px) - (y - py) : x - px;   // 畫面上往左還是往右
+      if (sx < 0) el.style.setProperty('--fx', -1); else if (sx > 0) el.style.setProperty('--fx', 1);
+      else if (look && el._lookX) el.style.setProperty('--fx', el._lookX);
+      if (!instant && (x !== px || y !== py)) { el._alt = !el._alt; el.classList.remove('step', 'alt'); void el.offsetWidth; el.classList.add('step'); if (el._alt) el.classList.add('alt'); clearTimeout(el._st); el._st = setTimeout(() => el.classList.remove('step', 'alt'), 400); }
       el.dataset.x = x; el.dataset.y = y;
-    } else el.style.zIndex = '';
+    } else el.style.zIndex = IL ? 10 + (x + y) * 2 + 1 : '';
+    if (fu && FP.IMG.dirs && FP.IMG.dirs.has(fu.slice(5))) preloadDirs(fu.slice(5));
     if (u && el.dataset.pu !== u) {
       el.dataset.pu = u; delete el.dataset.bad;
       el.firstChild.style.backgroundImage = `url("${u}")`;
@@ -450,6 +577,22 @@
     if (el.firstChild.textContent !== ch) el.firstChild.textContent = ch;
     return el;
   }
+
+  // 面向：格子方向換成畫面方向。上面是背影、下面是正面、水平是側面
+  function faceTo(el, dx, dy) {
+    if (!dx && !dy) return;
+    const sx = IL ? dx - dy : dx, sy = IL ? dx + dy : dy;
+    el._face = sy < 0 ? 'b' : sy > 0 ? 'f' : 's';
+  }
+  // 站著不動的人轉頭看某一點（營地 NPC 看玩家）；look 是 null 時轉回正面
+  function lookAt(el, dx, dy) {
+    const sx = IL ? dx - dy : dx, sy = IL ? dx + dy : dy;
+    if (Math.abs(sx) > Math.abs(sy) * 1.6) el._face = 's'; else el._face = sy < 0 ? 'b' : 'f';
+    el._lookX = sx < 0 ? -1 : sx > 0 ? 1 : 0;
+  }
+  // 預先載入三個方向的圖，換方向時不會閃一下
+  const preDir = new Set();
+  function preloadDirs(base) { if (preDir.has(base)) return; preDir.add(base); for (const suf of ['', '_s', '_b']) { const im = new Image(); im.src = FP.img('full/' + base + suf); } }
 
   function targetCells(S) {
     if (S.mode !== 'target') return null;
@@ -530,10 +673,29 @@
       }
       const c = tileCache[i];
       if (c.cls !== cls) { tiles[i].className = cls; c.cls = cls; }
-      if (c.txt !== txt) { tiles[i].textContent = txt; c.txt = txt; }
+      if (c.txt !== txt) {
+        if (IL) { tiles[i].textContent = ''; if (txt && !cls.includes('-wall')) tiles[i].dataset.t = txt; else delete tiles[i].dataset.t; }
+        else { tiles[i].textContent = txt; delete tiles[i].dataset.t; }
+        c.txt = txt;
+      }
       // ark M7：事件點下面標出是誰（地圖上很容易漏看）
       const elb = lv.event && !lv.event.used && lv.event.x + lv.event.y * lv.w === i && lv.seen[i] ? (D.EVENTS[lv.event.id].lb || '') : '';
       if ((c.elb || '') !== elb) { if (elb) tiles[i].dataset.lb = elb; else delete tiles[i].dataset.lb; c.elb = elb; }
+    }
+    // 斜角視角的牆：看過才出現；擋在主角前面、離得近的牆變半透明（跟暗黑一樣）
+    for (const b of blocks) {
+      const cls = 'wblk' + (lv.seen[b.i] ? '' : ' hidden') + (lv.vis[b.i] ? '' : ' fog') +
+        (b.x + b.y > p.x + p.y && Math.max(Math.abs(b.x - p.x), Math.abs(b.y - p.y)) <= 3 ? ' see' : '');
+      if (b.cls !== cls) { b.d.className = cls; b.cls = cls; }
+    }
+    // ark：斜角視角時事件點的名字改成站著的標籤
+    if (IL) {
+      let el = $('ufx').querySelector('.evlb');
+      if (!el) { el = document.createElement('div'); el.className = 'evlb hidden'; $('ufx').appendChild(el); }
+      const ev = lv.event, eli = ev ? ev.x + ev.y * lv.w : -1;
+      const lbt = ev && !ev.used && lv.seen[eli] ? (D.EVENTS[ev.id].lb || '') : '';
+      if (lbt) { const [X, Y] = pj((ev.x + 0.5) * CS, (ev.y + 0.5) * CS); el.style.left = X + 'px'; el.style.top = (Y + CS * 0.3) + 'px'; el.textContent = lbt; el.classList.remove('hidden'); }
+      else el.classList.add('hidden');
     }
 
     // 傳送點：看過才顯示；營地一律啟動，其他地方要先踩過才亮
@@ -550,7 +712,7 @@
     if (pOpen) {
       const here = S.portal && S.portal.id === lv.id, at = here ? S.portal.x + S.portal.y * lv.w : -1;
       const cls = 'pfx on' + (here && lv.seen[at] ? '' : ' hidden') + (here && !lv.vis[at] ? ' dim' : '');
-      if (at !== pOpen.at && here) { pOpen.d.style.left = (S.portal.x + 0.5) * CS + 'px'; pOpen.d.style.top = (S.portal.y + 0.5) * CS + 'px'; pOpen.d.lastChild.textContent = '回城門'; }
+      if (at !== pOpen.at && here) { const [X, Y] = IL ? pj((S.portal.x + 0.5) * CS, (S.portal.y + 0.5) * CS) : [(S.portal.x + 0.5) * CS, (S.portal.y + 0.5) * CS]; pOpen.d.style.left = X + 'px'; pOpen.d.style.top = Y + 'px'; pOpen.d.lastChild.textContent = '回城門'; }
       pOpen.at = at;
       if (pOpen.cls !== cls) { pOpen.d.className = cls; pOpen.cls = cls; }
     }
@@ -558,31 +720,32 @@
     // 地面效果（火牆、隕火警示）
     const g = $('ground'); g.innerHTML = '';
     for (const gd of lv.ground) if (lv.seen[gd.x + gd.y * lv.w]) {
-      const d = document.createElement('div'); d.className = 'gfx ' + (gd.kind === 'tide' ? 'tide' : 'firewall'); d.style.transform = pos(gd.x, gd.y);
+      const d = document.createElement('div'); d.className = 'gfx ' + (gd.kind === 'tide' ? 'tide' : 'firewall'); d.style.transform = posG(gd.x, gd.y);
       d.innerHTML = gd.kind === 'tide' ? '<span>🌊</span>' : '<span>🔥</span>'; g.appendChild(d);
     }
     for (const c of lv.corpses || []) {
       if (!lv.vis[c.x + c.y * lv.w]) continue;
-      const d = document.createElement('div'); d.className = 'gfx corpse'; d.style.transform = pos(c.x, c.y); d.textContent = '🦴'; g.appendChild(d);
+      const d = document.createElement('div'); d.className = 'gfx corpse'; d.style.transform = posG(c.x, c.y); d.textContent = '🦴'; g.appendChild(d);
     }
     for (const h of lv.hazard || []) {
-      const d = document.createElement('div'); d.className = 'gfx crack'; d.style.transform = pos(h.x, h.y); g.appendChild(d);
+      const d = document.createElement('div'); d.className = 'gfx crack'; d.style.transform = posG(h.x, h.y); g.appendChild(d);
     }
     for (const mp of lv.mpend || []) for (const [x, y] of mp.cells) {
-      const d = document.createElement('div'); d.className = 'gfx warn ' + (mp.c === 'cold' ? 'cold' : 'sand'); d.style.transform = pos(x, y); g.appendChild(d);
+      const d = document.createElement('div'); d.className = 'gfx warn ' + (mp.c === 'cold' ? 'cold' : 'sand'); d.style.transform = posG(x, y); g.appendChild(d);
     }
     for (const tp of lv.traps || []) {
-      const d = document.createElement('div'); d.className = 'gfx trap'; d.style.transform = pos(tp.x, tp.y); d.textContent = '🪤'; g.appendChild(d);
+      const d = document.createElement('div'); d.className = 'gfx trap'; d.style.transform = posG(tp.x, tp.y); d.textContent = '🪤'; g.appendChild(d);
     }
     for (const r of lv.rain || []) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
-      const d = document.createElement('div'); d.className = 'gfx warn rain'; d.style.transform = pos(r.x + dx, r.y + dy); g.appendChild(d);
+      const d = document.createElement('div'); d.className = 'gfx warn rain'; d.style.transform = posG(r.x + dx, r.y + dy); g.appendChild(d);
     }
     for (const pd of lv.pend) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
-      const d = document.createElement('div'); d.className = 'gfx warn'; d.style.transform = pos(pd.x + dx, pd.y + dy); g.appendChild(d);
+      const d = document.createElement('div'); d.className = 'gfx warn'; d.style.transform = posG(pd.x + dx, pd.y + dy); g.appendChild(d);
     }
 
     const world = $('world');
-    world.style.transform = `translate(${(HALF - p.x) * CS}px, ${(HALF - p.y) * CS}px)`;
+    if (IL) { const [X, Y] = pj((p.x + 0.5) * CS, (p.y + 0.5) * CS); world.style.transform = `translate(${VIEW * CS / 2 - X}px, ${VIEW * CS / 2 - Y + CS * 0.35}px)`; }
+    else world.style.transform = `translate(${(HALF - p.x) * CS}px, ${(HALF - p.y) * CS}px)`;
     if (world.classList.contains('noanim')) { void world.offsetWidth; world.classList.remove('noanim'); }
 
     const blink = S.fx.some(f => f.k === 'blink');
@@ -605,7 +768,8 @@
     }
     for (const n of E.npcs()) {
       const id = 'npc-' + n.id; alive.add(id);
-      const el = placeSprite(id, n.x, n.y, n.ch, 'npc', false, sprFile('npc', n));
+      const near = Math.max(Math.abs(n.x - p.x), Math.abs(n.y - p.y)) <= 4;   // 玩家走近時 NPC 會轉向玩家
+      const el = placeSprite(id, n.x, n.y, n.ch, 'npc', false, sprFile('npc', n), near ? [p.x, p.y] : [n.x + (IL ? 1 : 0), n.y + 1]);
       if (el.lastChild.textContent !== n.name) el.lastChild.textContent = n.name;
     }
     for (const m of lv.mons) {
@@ -650,9 +814,11 @@
   function later(ms, fn) { if (ms > 0) setTimeout(fn, ms); else fn(); }
   function addEnt(cls, x, y, html, life) {
     const d = document.createElement('div');
-    d.className = cls; d.style.transform = pos(x, y);
+    const flat = IL && /^(area|trail)\b/.test(cls);   // 範圍、殘影貼在地板上
+    d.className = cls; d.style.transform = flat ? posG(x, y) : pos(x, y);
     if (html != null) d.innerHTML = html;
-    $('ents').appendChild(d);
+    if (IL && !flat) d.style.zIndex = 10 + (x + y) * 2 + 1;
+    (flat ? $('ground') : $('ents')).appendChild(d);
     setTimeout(() => d.remove(), life);
     return d;
   }
@@ -667,8 +833,18 @@
         later(dl, () => {
           const el = sprites.get(f.who); if (!el) return;
           const b = el.firstChild;
-          b.style.setProperty('--lx', f.dx * CS * 0.35 + 'px');
-          b.style.setProperty('--ly', f.dy * CS * 0.35 + 'px');
+          if (el.dataset.pu && FP.IMG.dirs) {   // 攻擊時轉向目標
+            const m = el.dataset.pu.match(/full\/([^/?]+?)(_s|_b)?\.webp/);
+            if (m && FP.IMG.dirs.has(m[1])) {
+              faceTo(el, f.dx, f.dy);
+              const u2 = FP.img('full/' + m[1] + ({ b: '_b', s: '_s' }[el._face] || ''));
+              if (u2 !== el.dataset.pu) { el.dataset.pu = u2; b.style.backgroundImage = `url("${u2}")`; }
+              const sx = IL ? f.dx - f.dy : f.dx; if (sx) el.style.setProperty('--fx', sx < 0 ? -1 : 1);
+            }
+          }
+          const lx = IL ? (f.dx - f.dy) * IK / R2 : f.dx, ly = IL ? (f.dx + f.dy) * IK / (2 * R2) : f.dy;
+          b.style.setProperty('--lx', lx * CS * 0.35 + 'px');
+          b.style.setProperty('--ly', ly * CS * 0.35 + 'px');
           b.classList.remove('lunge'); void b.offsetWidth; b.classList.add('lunge');
         });
       } else if (f.k === 'float') {
