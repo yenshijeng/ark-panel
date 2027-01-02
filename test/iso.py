@@ -68,6 +68,15 @@ def run(w, h, tag):
             c = pg.evaluate(f"()=>{{const p=FP.E.state().p;const s=FP.screenOf(p.x+{dx},p.y+{dy});return FP.cellAt(s[0],s[1])}}")
             good += (c['x'] == start[0] + dx and c['y'] == start[1] + dy)
         check(f'[{tag}] 點到的菱形就是那一格（8 個方向）', good == 8, good)
+        # 三視圖：契約獸往畫面上方走看背面、水平走看側面、往下走看正面
+        PIC = "()=>{const e=document.querySelector('.spr.full .body');return e?(e.style.backgroundImage.match(/full\\/\\w+?\\.webp/)||[''])[0]:''}"
+        start = pg.evaluate(OPEN); pg.click('#btnWait'); pg.wait_for_timeout(500)
+        seen = []
+        for dx, dy in [(-1, -1), (1, -1), (1, 1)]:
+            sx, sy = pg.evaluate(f"()=>{{const p=FP.E.state().p;return FP.screenOf(p.x+{dx},p.y+{dy})}}"); pg.mouse.click(sx, sy); pg.wait_for_timeout(500); seen.append(pg.evaluate(PIC))
+        check(f'[{tag}] 契約獸會轉身（背面／側面／正面）', seen[0].endswith('_b.webp') and seen[1].endswith('_s.webp') and not seen[2].endswith(('_b.webp', '_s.webp')), seen)
+        miss = pg.evaluate("async()=>{const out=[];for(const n of FP.IMG.dirs)for(const s of ['','_s','_b']){const r=await fetch('img/full/'+n+s+'.webp',{method:'HEAD'});if(!r.ok)out.push(n+s)}return [FP.IMG.dirs.size,out]}")
+        check(f'[{tag}] 三視圖：登記的立繪三張圖都在', miss[0] >= 40 and not miss[1], miss)
         pg.click('#btnIso'); pg.wait_for_timeout(300)
         check(f'[{tag}] 切回俯視（記住）', not pg.evaluate("document.body.classList.contains('iso')") and pg.evaluate("localStorage.getItem('fp-iso')") == '0')
         pg.click('#btnIso'); pg.wait_for_timeout(300)
